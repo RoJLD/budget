@@ -11,3 +11,5 @@
   left out unless asked for.
 - The list of the lines, filtered by month, account and label, with the totals in and out.
 - IBANs found in a label are reduced to their last four characters before anything is stored.
+- CSV files with a payment service's or a neobank's French headings are read as published: pending and memo rows are
+  ignored, and an odd quote in a label no longer makes a good file unreadable.

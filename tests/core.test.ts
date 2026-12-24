@@ -78,7 +78,31 @@ describe("a CSV statement", () => {
     expect(rows('a;"b;""c""\nd"\r\ne;f', ";")).toEqual([["a", 'b;"c"\nd'], ["e", "f"]]);
     expect(() => rows('a;"b', ";")).toThrow("coupé");
   });
-  it("is refused when its columns are unknown", () => expect(() => readCsv("un;deux\n1;2\n")).toThrow("colonnes"));
+  // The headings are those open-source importers read; the rows are invented.
+  it("is read with a payment service's French headings, long and short", () => {
+    const full = readCsv(`"Date","Heure","Fuseau horaire","Nom","Type","État","Devise","Avant commission","Commission","Net","Solde","Numéro de transaction","Impact sur le solde"
+"20/11/2026","10:00:00","CET","Boutique; exemple","Paiement","Terminé","EUR","-1 787,68","0,00","-1 787,68","0,00","T1","Débit"
+"20/11/2026","10:00:01","CET","","Virement bancaire","En attente","EUR","5,00","0,00","5,00","5,00","T2","Crédit"
+"21/11/2026","10:00:00","CET","Client exemple","Paiement","Terminé","EUR","100,00","-3,00","97,00","97,00","T3","Crédit"
+"22/11/2026","10:00:00","CET","Réserve","Suspension","Terminé","EUR","-9,00","0,00","-9,00","97,00","T4","Mémo"
+`);
+    expect(full.operations.map((o) => [o.libelle, o.montant, o.ref])).toEqual([["Boutique; exemple", -178768, "T1"], ["Client exemple", 9700, "T3"]]);
+    expect(full.rejets.map((x) => x.genre)).toEqual(["ignoree", "ignoree"]);
+    const short = readCsv(`"Date","Heure","Fuseau horaire","Nom","Type","État","Devise","Montant","Numéro de transaction"\n"20/11/2026","10:00:00","CET","Boutique","Paiement","Terminé","EUR","-12,34","T1"\n`);
+    expect(short.operations[0]).toMatchObject({ montant: -1234, ref: "T1" });
+  });
+  it("is read with a neobank's French headings, at the day it was booked, its fee counted", () => {
+    const r = readCsv(`Type,Produit,Date de début,Date de fin,Description,Montant,Frais,Devise,État,Solde
+Paiement par carte,Actuel,2026-11-01 23:50:00,2026-11-03 08:00:00,Boutique,-10.00,0.50,EUR,TERMINÉ,89.50
+Paiement par carte,Actuel,2026-11-04 09:00:00,,Boutique,-1.00,0.00,EUR,EN ATTENTE,
+`);
+    expect(r.operations).toEqual([{ date: "2026-11-03", libelle: "Boutique", montant: -1050 }]);
+    expect(r.rejets.map((x) => x.genre)).toEqual(["ignoree"]);
+  });
+  it("is read past an odd quote in a label, whatever the separator tried first", () => {
+    expect(readCsv(`Date,Description,Amount\n2026-11-02,a;"b,-1.00\n`).operations[0]).toMatchObject({ montant: -100 });
+  });
+  it("is refused when its columns are unknown",() => expect(() => readCsv("un;deux\n1;2\n")).toThrow("colonnes"));
 });
 
 describe("an OFX statement", () => {

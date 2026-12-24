@@ -49,6 +49,7 @@ const HEADINGS = {
   devise: ["devise", "currency"],
   frais: ["frais", "fee"],
   etat: ["etat", "state", "status", "statut"],
+  effet: ["impact sur le solde", "balance impact"],
   ref: ["transaction id", "numero de transaction", "n de transaction", "reference operation"],
 } as const;
 type Column = keyof typeof HEADINGS;
@@ -69,16 +70,24 @@ const complete = (c: Columns) =>
 const DONE = ["", "completed", "complete", "termine", "terminee", "effectue", "effectuee"];
 
 function table(text: string): { header: string[]; body: { row: string[]; rang: number }[] } {
+  let cut: unknown;
   for (const separator of [";", ",", "\t"]) {
-    // Another separator may leave a quote open: that reading is not the file's.
     if (!text.includes(separator)) continue;
-    const all = rows(text, separator);
+    let all: string[][];
+    try {
+      all = rows(text, separator);
+    } catch (e) {
+      // Another separator may leave a quote open: that reading is not the file's.
+      cut ??= e;
+      continue;
+    }
     // The headings may follow a few lines about the account.
     const start = all.slice(0, 30).findIndex((r) => complete(columns(r)));
     if (start < 0) continue;
     const body = all.slice(start + 1).map((row, i) => ({ row, rang: start + 2 + i })).filter(({ row }) => row.some((c) => c.trim()));
     return { header: all[start] ?? [], body };
   }
+  if (cut) throw cut;
   throw new Refus("Je ne reconnais pas les colonnes de ce fichier : il faut une date, un libellé et un montant (ou un débit et un crédit).");
 }
 
@@ -112,6 +121,10 @@ export function readCsv(text: string): Releve {
   for (const { row, rang } of body) {
     if (!DONE.includes(key(at(row, "etat")))) {
       out.rejets.push({ rang, motif: `opération non terminée (${at(row, "etat")})`, genre: "ignoree" });
+      continue;
+    }
+    if (key(at(row, "effet")) === "memo") {
+      out.rejets.push({ rang, motif: "ligne pour mémoire, sans effet sur le solde", genre: "ignoree" });
       continue;
     }
     try {
