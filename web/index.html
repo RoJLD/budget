@@ -48,6 +48,24 @@ ul.simple{margin:0;padding-inline-start:1.2em}
 </form>
 <p id="i-etat" role="status"></p>
 <div id="i-resultat" class="card" hidden></div>
+<details id="b" hidden>
+<summary>Récupérer depuis la banque (facultatif)</summary>
+<p class="mute">Passe par Enable Banking, un intermédiaire agréé : tes opérations transitent par ses serveurs. Lecture seule, aucun paiement. Rien n'est écrit avant ta confirmation.</p>
+<div id="b-liste"></div>
+<h3>Connecter une banque</h3>
+<form id="b-form">
+<div class="field"><label for="b-pays">Pays de la banque</label><input id="b-pays" value="FR" maxlength="2" size="2" autocomplete="off" aria-describedby="b-pays-aide"><span class="hint" id="b-pays-aide">Deux lettres.</span></div>
+<button class="btn" type="button" id="b-lister">Lister les banques</button>
+<div class="field"><label for="b-banque">Banque</label><select id="b-banque" required></select></div>
+<button class="btn" type="submit" id="b-demander" disabled>Demander l'accès</button>
+</form>
+<form id="b-retour" hidden>
+<p><a id="b-lien" target="_blank" rel="noopener noreferrer">Donner l'accord sur le site de la banque</a></p>
+<div class="field"><label for="b-adresse">Adresse de la page de retour</label><input id="b-adresse" type="url" required autocomplete="off" aria-describedby="b-aide"><span class="hint" id="b-aide">Après l'accord, copie ici l'adresse entière affichée par le navigateur, même si la page ne s'ouvre pas.</span></div>
+<button class="btn" type="submit" id="b-terminer">Terminer</button>
+</form>
+<p id="b-etat" role="status"></p>
+</details>
 <h2>Derniers imports</h2>
 <p id="i-annule" role="status"></p>
 <div id="i-liste"></div>

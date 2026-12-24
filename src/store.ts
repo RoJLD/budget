@@ -1,7 +1,7 @@
 // Budget's store: the accounts, the imports (previewed, confirmed whole, undone whole) and the lines.
 import { readCsv } from "./core/csv.ts";
 import { looksOfx, readOfx } from "./core/ofx.ts";
-import { keysOf, Refus, type Operation, type Rejet } from "./core/statement.ts";
+import { keysOf, Refus, type Operation, type Rejet, type Releve } from "./core/statement.ts";
 import { decode } from "./core/text.ts";
 import type { Db, Value } from "./db.ts";
 
@@ -41,6 +41,13 @@ export interface Fichier {
   compteFichier?: number;
 }
 
+/** Operations received from a bank connection, already read. */
+export interface Recu {
+  compte: number;
+  nom: string;
+  releve: Releve;
+}
+
 /** `probable`: the same day and amount came from a file of another format, so the keys cannot tell. */
 export type Statut = "nouvelle" | "connue" | "probable";
 export interface Apercu {
@@ -64,11 +71,16 @@ export function createStore(db: Db, now: () => Date = () => new Date()) {
     return found;
   }
 
-  async function lire(f: Fichier) {
-    await compte(f.compte);
+  function releveDe(f: Fichier): Releve {
     const text = decode(f.octets);
-    const releve = looksOfx(text) ? readOfx(text, f.compteFichier) : readCsv(text);
-    const cles = keysOf(releve.operations);
+    return looksOfx(text) ? readOfx(text, f.compteFichier) : readCsv(text);
+  }
+
+  async function lire(f: Fichier | Recu) {
+    await compte(f.compte);
+    const releve = "releve" in f ? f.releve : releveDe(f);
+    // A connection and a file name the same operation differently: their keys are of different kinds.
+    const cles = keysOf(releve.operations).map((c) => (releve.format === "banque" ? `api|${c}` : c));
     const connues = new Set<string>();
     // The stored lines whose key is of the other kind (the bank's identifier or the text), by day and amount.
     const autres = new Map<string, number>();
@@ -117,7 +129,7 @@ export function createStore(db: Db, now: () => Date = () => new Date()) {
     },
 
     /** What an import would do; writes nothing. */
-    async apercu(f: Fichier): Promise<Apercu> {
+    async apercu(f: Fichier | Recu): Promise<Apercu> {
       const { releve, statuts, du, au } = await lire(f);
       return {
         format: releve.format,
@@ -136,7 +148,7 @@ export function createStore(db: Db, now: () => Date = () => new Date()) {
      * Writes the new lines, all or none. Unreadable rows stop the import unless the user accepts to leave them out;
      * probable duplicates are left out unless the user asks for them.
      */
-    async importer(f: Fichier, choix: { sansRefusees?: boolean; avecProbables?: boolean } = {}): Promise<{ id: string; nouvelles: number; connues: number; ecartees: number }> {
+    async importer(f: Fichier | Recu, choix: { sansRefusees?: boolean; avecProbables?: boolean } = {}): Promise<{ id: string; nouvelles: number; connues: number; ecartees: number }> {
       const { releve, cles, statuts } = await lire(f);
       const refusees = releve.rejets.filter((r) => r.genre === "refusee").length;
       if (refusees && !choix.sansRefusees) throw new Refus(`${refusees} ligne(s) illisible(s) : rien n'a été importé.`, 409);
@@ -144,7 +156,8 @@ export function createStore(db: Db, now: () => Date = () => new Date()) {
         .filter(({ statut }) => statut === "nouvelle" || (statut === "probable" && choix.avecProbables));
       if (!garder.length) throw new Refus("Rien de nouveau dans ce fichier.", 409);
       const id = crypto.randomUUID();
-      const sha = Buffer.from(await crypto.subtle.digest("SHA-256", new Uint8Array(f.octets))).toString("hex");
+      const octets = "releve" in f ? new TextEncoder().encode(JSON.stringify(releve)) : new Uint8Array(f.octets);
+      const sha = Buffer.from(await crypto.subtle.digest("SHA-256", octets)).toString("hex");
       const { compartiment } = await compte(f.compte);
       const connues = count(statuts, "connue");
       const ecartees = releve.rejets.length + releve.operations.length - garder.length - connues;

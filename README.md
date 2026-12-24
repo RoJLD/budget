@@ -10,7 +10,7 @@ Node 24. The readers, the store and the API are tested without anything else fro
 
 ```bash
 npm install --no-save --no-package-lock vitest@5.1.2 hono@4.13.23
-npx vitest run tests/core.test.ts tests/db.test.ts tests/app.test.ts
+npx vitest run tests/core.test.ts tests/db.test.ts tests/app.test.ts tests/banque.test.ts
 ```
 
 The app itself runs on a private web kit (server, styles, service worker) that is installed beside these files and is
@@ -20,6 +20,8 @@ not published. `kit.json` declares it. This repo is therefore for reading, not f
 
 Statements and the database live in `data/`, which git ignores: never commit one. Every example here is invented. A
 new bank's CSV headings go in `src/core/csv.ts`, with a test.
+
+An optional bank connection, off by default, sends requests to a third party: `BANK-CONNECTION.md`.
 
 ## Licence
 

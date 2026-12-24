@@ -4,6 +4,8 @@ import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { Refus } from "./core/statement.ts";
 import { dataFile, openDb } from "./db.ts";
+import type { EnableBanking } from "./enablebanking.ts";
+import { createLiaisons, type Liaisons } from "./liaisons.ts";
 import { createStore, type Fichier, type Store } from "./store.ts";
 
 /** The largest file taken, before its base64: years of statements are far below. */
@@ -31,10 +33,21 @@ function fichier(b: Record<string, unknown>): Fichier {
   return { compte: id(b.compte), nom: typeof b.nom === "string" ? b.nom : "", octets, ...(place === undefined ? {} : { compteFichier: place }) };
 }
 
-/** The routes on the store given, else on the app's own file, opened at the first request that needs it. */
-export function createApp(given?: Store): Hono {
+/**
+ * The routes on the store given, else on the app's own file, opened at the first request that needs it. `banque` is the
+ * optional bank connection: without it, its routes say so and nothing else changes.
+ */
+export function createApp(given?: Store, banque: { api: EnableBanking | null; liaisons?: Liaisons } = { api: null }): Hono {
   let opened = given;
+  let linked = banque.liaisons;
+  const { api } = banque;
+  const reglee = !!(linked || api);
   const store = () => (opened ??= createStore(openDb(dataFile())));
+  const liaisons = () => {
+    if (linked) return linked;
+    if (!api) throw new Refus("La connexion aux banques n'est pas réglée : importe un fichier.", 404);
+    return (linked = createLiaisons(openDb(dataFile()), store(), api));
+  };
   const app = new Hono();
   app.get("/api/health", (c) => c.json({ ok: true, app: "budget" }));
 
@@ -68,6 +81,23 @@ export function createApp(given?: Store): Hono {
     return c.json(await store().importer(fichier(b), { sansRefusees: b.sans_refusees === true, avecProbables: b.avec_probables === true }), 201);
   });
   app.delete("/api/imports/:id", async (c) => c.json(await store().annuler(c.req.param("id"))));
+
+  app.get("/api/banque", async (c) => c.json({ reglee, liaisons: reglee ? await liaisons().liste() : [] }));
+  app.get("/api/banque/banques", async (c) => c.json({ banques: await liaisons().banques(c.req.query("pays") ?? "FR") }));
+  app.post("/api/banque/demandes", limit, async (c) => {
+    const b = await body(c);
+    return c.json(await liaisons().demander(String(b.banque ?? ""), String(b.pays ?? "FR")), 201);
+  });
+  app.post("/api/banque/retour", limit, async (c) => c.json(await liaisons().terminer(String((await body(c)).adresse ?? "")), 201));
+  app.post("/api/banque/apercu", limit, async (c) => {
+    const b = await body(c);
+    return c.json(await liaisons().apercu(String(b.liaison ?? ""), String(b.uid ?? ""), id(b.compte), String(b.du ?? "")));
+  });
+  app.post("/api/banque/imports", limit, async (c) => {
+    const b = await body(c);
+    return c.json(await liaisons().importer(String(b.jeton ?? ""), { sansRefusees: b.sans_refusees === true, avecProbables: b.avec_probables === true }), 201);
+  });
+  app.delete("/api/banque/:id", async (c) => c.json(await liaisons().retirer(c.req.param("id"))));
 
   app.get("/api/lignes", async (c) => {
     const { mois, compte, texte } = c.req.query();

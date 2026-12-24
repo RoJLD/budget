@@ -138,7 +138,8 @@ $("i-fichier").addEventListener("change", () => { oublierApercu(); oublierPlace(
 $("i-compte").addEventListener("change", oublierApercu);
 $("i-place").addEventListener("change", oublierApercu);
 
-function apercu(r, demandeImport) {
+/** The preview, whatever it came from; `chemin` is where its import is asked for. */
+function apercu(r, demandeImport, chemin = "/api/imports") {
   const refusees = r.rejets.filter((x) => x.genre === "refusee").length;
   const ignorees = r.rejets.length - refusees;
   const compte = [pluriel(r.nouvelles, "nouvelle", "nouvelles"), pluriel(r.connues, "déjà connue", "déjà connues")];
@@ -154,7 +155,7 @@ function apercu(r, demandeImport) {
   avec.addEventListener("change", regler);
   regler();
   confirmer.addEventListener("click", () => act(confirmer, "i-etat", async () => {
-    const fait = await api("/api/imports", "POST", { ...demandeImport, sans_refusees: sans.checked, avec_probables: avec.checked });
+    const fait = await api(chemin, "POST", { ...demandeImport, sans_refusees: sans.checked, avec_probables: avec.checked });
     $("i-form").reset();
     oublierApercu();
     oublierPlace();
@@ -168,7 +169,7 @@ function apercu(r, demandeImport) {
     h("p", {}, `${compte.join(" · ")}${r.du ? ` · du ${jour(r.du)} au ${jour(r.au)}` : ""}`),
     ...r.remarques.map((t) => h("p", { className: "mute" }, t)),
     ...(r.rejets.length ? [h("details", { open: refusees > 0 }, h("summary", {}, "Lignes écartées"),
-      h("ul", { className: "simple" }, ...r.rejets.slice(0, 50).map((x) => h("li", {}, `${r.format === "ofx" ? "Opération" : "Ligne"} ${x.rang} : ${x.motif}`))))] : []),
+      h("ul", { className: "simple" }, ...r.rejets.slice(0, 50).map((x) => h("li", {}, `${r.format === "csv" ? "Ligne" : "Opération"} ${x.rang} : ${x.motif}`))))] : []),
     ...(refusees ? [h("p", {}, sans, " ", h("label", { htmlFor: "i-sans" }, "Importer sans les lignes illisibles"))] : []),
     ...(r.probables ? [h("p", {}, avec, " ", h("label", { htmlFor: "i-avec" }, "Importer aussi les doublons probables (même jour et même montant qu'une ligne venue d'un autre format)"))] : []),
     h("div", { className: "actions" }, confirmer),
@@ -219,7 +220,78 @@ async function imports() {
     : h("p", { className: "mute" }, "Aucun import."));
 }
 
-const tout = async () => { await comptes(); await Promise.all([imports(), lignes()]); };
+// ---- The bank connection, shown only once the owner has set it up
+let paysListe = "FR";
+const ilYA = (jours) => new Date(Date.now() - jours * 86400000).toISOString().slice(0, 10);
+
+/** One account of a connection: the Budget account it feeds, the first day to read, the preview. */
+function compteBanque(l, c, i) {
+  const choix = [...$("i-compte").options].map((o) => h("option", { value: o.value }, o.textContent));
+  const vers = h("select", { id: `b-${l.id}-${i}` }, ...choix);
+  if (c.compte) vers.value = String(c.compte);
+  const du = h("input", { type: "date", id: `b-${l.id}-${i}-du`, value: ilYA(30), max: ilYA(0) });
+  const voir = h("button", { type: "button", className: "btn", disabled: !choix.length }, "Voir les opérations");
+  voir.setAttribute("aria-label", `Voir les opérations de ${c.nom}`);
+  voir.addEventListener("click", () => act(voir, "b-etat", async () => {
+    oublierApercu();
+    const r = await api("/api/banque/apercu", "POST", { liaison: l.id, uid: c.uid, compte: Number(vers.value), du: du.value });
+    apercu(r, { jeton: r.jeton }, "/api/banque/imports");
+    $("i-resultat").scrollIntoView({ block: "nearest" });
+    return "Aperçu prêt, au-dessus : rien n'est encore écrit.";
+  }));
+  return h("div", { className: "actions" }, h("strong", {}, c.nom),
+    h("div", { className: "field" }, h("label", { htmlFor: vers.id }, "Vers le compte"), vers),
+    h("div", { className: "field" }, h("label", { htmlFor: du.id }, "Depuis le"), du), voir);
+}
+async function banque() {
+  const { reglee, liaisons } = await api("/api/banque");
+  $("b").hidden = !reglee;
+  $("b-liste").replaceChildren(...liaisons.map((l) => {
+    const retirer = h("button", { type: "button", className: "btn" }, "Retirer cette connexion");
+    retirer.setAttribute("aria-label", `Retirer la connexion ${l.banque}`);
+    retirer.addEventListener("click", () => {
+      if (!window.confirm(`Retirer la connexion ${l.banque} ? Les lignes déjà importées restent.`)) return;
+      act(retirer, "b-etat", async () => {
+        const { ferme } = await api(`/api/banque/${l.id}`, "DELETE");
+        await banque();
+        return ferme ? "Connexion retirée." : "Connexion oubliée ici, mais l'accord n'a pas pu être fermé : retire-le aussi sur le site de ta banque.";
+      });
+    });
+    return h("section", {}, h("h3", {}, l.banque),
+      h("p", { className: "mute" }, l.active ? `Accord valable jusqu'au ${new Date(l.jusqu_au).toLocaleDateString("fr-FR")}.` : "Accord expiré : demande l'accès de nouveau."),
+      ...(l.active ? l.comptes.map((c, i) => compteBanque(l, c, i)) : []),
+      h("div", { className: "actions" }, retirer));
+  }));
+}
+$("b-lister").addEventListener("click", () => act($("b-lister"), "b-etat", async () => {
+  const pays = $("b-pays").value.trim().toUpperCase();
+  const { banques } = await api(`/api/banque/banques?${new window.URLSearchParams({ pays })}`);
+  paysListe = pays;
+  options($("b-banque"), banques.map((n) => [n, n]));
+  $("b-demander").disabled = !banques.length;
+  return `${pluriel(banques.length, "banque", "banques")}.`;
+}));
+$("b-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  act($("b-demander"), "b-etat", async () => {
+    const { url } = await api("/api/banque/demandes", "POST", { banque: $("b-banque").value, pays: paysListe });
+    $("b-lien").href = url;
+    $("b-retour").hidden = false;
+    return "Ouvre le lien, donne l'accord, puis reviens ici.";
+  });
+});
+$("b-retour").addEventListener("submit", (e) => {
+  e.preventDefault();
+  act($("b-terminer"), "b-etat", async () => {
+    const { comptes: n } = await api("/api/banque/retour", "POST", { adresse: $("b-adresse").value });
+    $("b-retour").reset();
+    $("b-retour").hidden = true;
+    await banque();
+    return `${pluriel(n, "compte connecté", "comptes connectés")}.`;
+  });
+});
+
+const tout = async () => { await comptes(); await Promise.all([imports(), lignes(), banque()]); };
 montrer(TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "lignes");
 tout().catch((e) => { $("l-total").textContent = e.message; });
 
