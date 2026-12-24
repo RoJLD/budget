@@ -1,0 +1,23 @@
+# Budget's own tests. The web kit it runs on is private and not in this repo, so the kit's checks run elsewhere.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Install what the tests need
+        run: npm install --no-save --no-package-lock --ignore-scripts vitest@5.1.2 hono@4.13.23
+      - name: Tests
+        run: npx vitest run tests/core.test.ts tests/db.test.ts tests/app.test.ts

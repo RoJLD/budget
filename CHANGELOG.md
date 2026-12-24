@@ -1,0 +1,13 @@
+# Changelog
+
+## Unreleased
+
+### Added
+
+- Accounts, named by the user; a name that looks like an account number is refused.
+- Import of OFX (1.x and 2.x) and CSV statements: a preview first, then everything or nothing. The same file imported
+  twice adds nothing, two identical operations of one day stay two lines, and an import can be undone.
+- Lines already imported from a file of another format (same day, same amount) are shown as probable duplicates and
+  left out unless asked for.
+- The list of the lines, filtered by month, account and label, with the totals in and out.
+- IBANs found in a label are reduced to their last four characters before anything is stored.

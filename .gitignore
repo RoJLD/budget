@@ -1,0 +1,64 @@
+# Personal data, never in git
+data/
+*.db
+*.ofx
+*.qfx
+*.csv
+!/fixtures/*.csv
+
+# Build and tool outputs
+node_modules/
+dist/
+coverage/
+reports/
+.wrangler/
+.dev.vars
+__pycache__/
+/web/icons/
+
+# The owner's project notes and agent settings, kept on their machine
+*.local.json
+/.claude-plugin/
+/AGENTS.md
+/CLAUDE.md
+/boundary.yaml
+/config.json
+/docs/
+/fixtures/README.md
+/fixtures/formats/
+/memory/
+/notes/
+/plugins/
+/projects.yaml
+/records/
+/rules/
+/source/
+/tests/conftest.py
+/tests/test_harness.py
+/.github/ISSUE_TEMPLATE/
+
+# >>> hub kit: installed from the hub, never committed (hub.ps1 new -Installed and adopt write this block)
+/boundary.yaml
+/bus/
+/devkit/
+/eslint.config.js
+/install.ps1
+/migrations/
+/package.json
+/pnpm-lock.yaml
+/pnpm-workspace.yaml
+/push.json
+/src/health.ts
+/src/node/
+/tests/health.test.ts
+/tests/push.test.ts
+/tests/pwa.test.ts
+/tools/
+/tsconfig.json
+/ui/
+/vendor/
+/vitest.config.ts
+/web/manifest.webmanifest
+/web/offline.html
+/web/sw.js
+# <<< hub kit

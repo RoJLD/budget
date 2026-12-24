@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Budget</title>
+<meta name="theme-color" content="#2f5d8a">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icons/icon-192.png">
+<link rel="stylesheet" href="/ui/tokens.css">
+<link rel="stylesheet" href="/ui/base.css">
+<link rel="stylesheet" href="/ui/motion.css">
+<style>
+body{padding-block:var(--ui-space-6) 96px}
+[role=tabpanel]{display:grid;gap:var(--ui-space-4);padding-block:var(--ui-space-4)}
+form,.filtres{display:flex;flex-wrap:wrap;gap:var(--ui-space-3);align-items:end}
+.montant{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto}
+.actions{display:flex;flex-wrap:wrap;gap:var(--ui-space-2);align-items:center}
+ul.simple{margin:0;padding-inline-start:1.2em}
+</style>
+</head>
+<body class="wrap">
+<h1>Budget</h1>
+<div role="tablist" aria-label="Écrans">
+<button type="button" role="tab" id="tab-lignes" aria-controls="lignes">Lignes</button>
+<button type="button" role="tab" id="tab-importer" aria-controls="importer">Importer</button>
+<button type="button" role="tab" id="tab-comptes" aria-controls="comptes">Comptes</button>
+</div>
+<main>
+<section role="tabpanel" id="lignes" aria-labelledby="tab-lignes">
+<div class="filtres">
+<div class="field"><label for="f-mois">Mois</label><select id="f-mois"></select></div>
+<div class="field"><label for="f-compte">Compte</label><select id="f-compte"></select></div>
+<div class="field"><label for="f-texte">Libellé</label><input id="f-texte" type="search" autocomplete="off"></div>
+</div>
+<p id="l-total" role="status"></p>
+<div class="scroll"><table class="tbl" id="l-table"><thead><tr><th scope="col">Date</th><th scope="col">Libellé</th><th scope="col">Compte</th><th scope="col" class="montant">Montant</th></tr></thead><tbody></tbody></table></div>
+</section>
+<section role="tabpanel" id="importer" aria-labelledby="tab-importer" hidden>
+<p class="mute">Dépose un relevé OFX ou CSV téléchargé depuis ta banque. Rien n'est écrit avant ta confirmation.</p>
+<form id="i-form">
+<div class="field"><label for="i-compte">Compte</label><select id="i-compte" required></select></div>
+<div class="field"><label for="i-fichier">Fichier</label><input id="i-fichier" type="file" accept=".ofx,.qfx,.csv,.txt" required></div>
+<div class="field" id="i-place-champ" hidden><label for="i-place">Compte du fichier</label><select id="i-place"></select></div>
+<button class="btn" type="submit" id="i-apercu">Voir l'aperçu</button>
+</form>
+<p id="i-etat" role="status"></p>
+<div id="i-resultat" class="card" hidden></div>
+<h2>Derniers imports</h2>
+<p id="i-annule" role="status"></p>
+<div id="i-liste"></div>
+</section>
+<section role="tabpanel" id="comptes" aria-labelledby="tab-comptes" hidden>
+<form id="c-form">
+<div class="field"><label for="c-nom">Nom du compte</label><input id="c-nom" required maxlength="60" autocomplete="off" aria-describedby="c-aide"><span class="hint" id="c-aide">Un nom, comme « Compte courant » ; jamais un numéro ni un IBAN.</span></div>
+<div class="field"><label for="c-comp">Compartiment</label><select id="c-comp"><option value="perso">Perso</option><option value="business">Professionnel</option></select></div>
+<button class="btn primary" type="submit" id="c-ajouter">Ajouter</button>
+</form>
+<p id="c-etat" role="status"></p>
+<div id="c-liste"></div>
+</section>
+</main>
+<p id="push" class="mute" hidden>Notifications : <span id="push-state" role="status">…</span> <button id="push-on" type="button" hidden>Activer</button> <button id="push-off" type="button" hidden>Désactiver</button> <button id="push-test" type="button" hidden>Tester</button></p>
+<p data-dev-only>Mode dev : l'API est sous <code>/api/</code>, la page dans <code>web/</code>.</p>
+<script src="/ui/hubui.js"></script>
+<script src="/ui/hubui-forms.js"></script>
+<script src="/ui/motion.js"></script>
+<script src="/ui/status.js"></script>
+<script type="module" src="/app.js"></script>
+<script src="/devkit/devkit.js" data-app="budget" data-version="0.1.0"></script>
+</body>
+</html>

@@ -1,0 +1,77 @@
+// Budget's routes, on any host: its API under /api/. The hub's health check reads GET /api/health. Every other answer
+// holds personal data: `no-store`, so the page keeps none of it on the device (SPEC.md §7).
+import { Hono, type Context } from "hono";
+import { bodyLimit } from "hono/body-limit";
+import { Refus } from "./core/statement.ts";
+import { dataFile, openDb } from "./db.ts";
+import { createStore, type Fichier, type Store } from "./store.ts";
+
+/** The largest file taken, before its base64: years of statements are far below. */
+export const MAX_OCTETS = 8 * 1024 * 1024;
+
+async function body(c: Context): Promise<Record<string, unknown>> {
+  // A page of another site can post text without asking, never JSON: the browser would ask this server first.
+  if (!/^application\/json\b/i.test(c.req.header("content-type") ?? "")) throw new Refus("Le corps doit être du JSON.", 400);
+  const data: unknown = await c.req.json().catch(() => null);
+  if (typeof data !== "object" || data === null || Array.isArray(data)) throw new Refus("Le corps doit être un objet JSON.", 400);
+  return data as Record<string, unknown>;
+}
+
+const id = (value: unknown): number => {
+  const n = Number(value);
+  if (!Number.isSafeInteger(n) || n < 1) throw new Refus("Identifiant illisible.", 400);
+  return n;
+};
+
+function fichier(b: Record<string, unknown>): Fichier {
+  if (typeof b.contenu !== "string" || !/^[A-Za-z0-9+/]+={0,2}$/.test(b.contenu)) throw new Refus("Le fichier est vide ou illisible.", 400);
+  const octets = new Uint8Array(Buffer.from(b.contenu, "base64"));
+  const place = b.compte_fichier;
+  if (place !== undefined && (typeof place !== "number" || !Number.isInteger(place) || place < 0)) throw new Refus("Compte du fichier illisible.", 400);
+  return { compte: id(b.compte), nom: typeof b.nom === "string" ? b.nom : "", octets, ...(place === undefined ? {} : { compteFichier: place }) };
+}
+
+/** The routes on the store given, else on the app's own file, opened at the first request that needs it. */
+export function createApp(given?: Store): Hono {
+  let opened = given;
+  const store = () => (opened ??= createStore(openDb(dataFile())));
+  const app = new Hono();
+  app.get("/api/health", (c) => c.json({ ok: true, app: "budget" }));
+
+  app.use("/api/*", async (c, next) => {
+    await next();
+    if (!c.res.headers.has("Cache-Control")) c.header("Cache-Control", "no-store");
+  });
+  const limit = bodyLimit({ maxSize: Math.ceil((MAX_OCTETS * 4) / 3) + 4096, onError: (c) => c.json({ error: "Ce fichier est trop gros (8 Mo au plus)." }, 413) });
+  app.onError((e, c) => {
+    c.header("Cache-Control", "no-store");
+    if (e instanceof Refus) return c.json({ error: e.message, ...(e.comptes ? { comptes: e.comptes } : {}) }, e.status);
+    // The message may quote a line of the statement: the log gets the error's kind and place alone.
+    console.error(`budget: ${c.req.method} ${c.req.routePath}: ${e.name}`);
+    return c.json({ error: "Erreur interne." }, 500);
+  });
+
+  app.get("/api/comptes", async (c) => c.json({ comptes: await store().comptes() }));
+  app.post("/api/comptes", limit, async (c) => {
+    const b = await body(c);
+    return c.json(await store().ajouterCompte(String(b.nom ?? ""), b.compartiment === undefined ? undefined : String(b.compartiment)), 201);
+  });
+  app.delete("/api/comptes/:id", async (c) => {
+    await store().supprimerCompte(id(c.req.param("id")));
+    return c.json({ ok: true });
+  });
+
+  app.get("/api/imports", async (c) => c.json({ imports: await store().imports() }));
+  app.post("/api/imports/apercu", limit, async (c) => c.json(await store().apercu(fichier(await body(c)))));
+  app.post("/api/imports", limit, async (c) => {
+    const b = await body(c);
+    return c.json(await store().importer(fichier(b), { sansRefusees: b.sans_refusees === true, avecProbables: b.avec_probables === true }), 201);
+  });
+  app.delete("/api/imports/:id", async (c) => c.json(await store().annuler(c.req.param("id"))));
+
+  app.get("/api/lignes", async (c) => {
+    const { mois, compte, texte } = c.req.query();
+    return c.json(await store().lignes({ ...(mois ? { mois } : {}), ...(compte ? { compte: id(compte) } : {}), ...(texte ? { texte } : {}) }));
+  });
+  return app;
+}

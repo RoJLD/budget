@@ -1,0 +1,94 @@
+// Budget's own SQLite file, on Node's built-in module: the few calls the store makes, and the schema's steps.
+import { existsSync, mkdirSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { fileURLToPath } from "node:url";
+
+export type Value = string | number | null;
+export interface Statement {
+  sql: string;
+  params?: Value[];
+}
+export interface Db {
+  all<T>(sql: string, params?: Value[]): Promise<T[]>;
+  first<T>(sql: string, params?: Value[]): Promise<T | null>;
+  run(sql: string, params?: Value[]): Promise<number>;
+  /** Every statement or none; the rows each one changed. */
+  batch(statements: readonly Statement[]): Promise<number[]>;
+}
+
+// One step per version of the schema, in order; a step already released is never edited, the next one is added.
+// Amounts are integers in cents, signed. An account is a name the user gives: no IBAN, no login.
+const STEPS = [
+  `CREATE TABLE comptes (
+    id INTEGER PRIMARY KEY,
+    nom TEXT NOT NULL UNIQUE,
+    devise TEXT NOT NULL DEFAULT 'EUR',
+    compartiment TEXT NOT NULL DEFAULT 'perso',
+    cree_le TEXT NOT NULL
+  );
+  CREATE TABLE imports (
+    id TEXT PRIMARY KEY,
+    compte INTEGER NOT NULL REFERENCES comptes (id),
+    fichier TEXT NOT NULL,
+    sha256 TEXT NOT NULL,
+    format TEXT NOT NULL,
+    importe_le TEXT NOT NULL,
+    nouvelles INTEGER NOT NULL,
+    connues INTEGER NOT NULL,
+    ecartees INTEGER NOT NULL
+  );
+  CREATE TABLE lignes (
+    id INTEGER PRIMARY KEY,
+    compte INTEGER NOT NULL REFERENCES comptes (id),
+    import TEXT NOT NULL REFERENCES imports (id) ON DELETE CASCADE,
+    date TEXT NOT NULL,
+    libelle TEXT NOT NULL,
+    montant INTEGER NOT NULL,
+    cle TEXT NOT NULL,
+    compartiment TEXT NOT NULL,
+    UNIQUE (compte, cle)
+  );
+  CREATE INDEX lignes_date ON lignes (date);
+  CREATE INDEX lignes_import ON lignes (import);`,
+];
+
+/** `data/budget.db` in the app's folder, found from the sources or from the built server. */
+export function dataFile(): string {
+  let dir = dirname(fileURLToPath(import.meta.url));
+  while (!existsSync(join(dir, "kit.json")) && dirname(dir) !== dir) dir = dirname(dir);
+  mkdirSync(join(dir, "data"), { recursive: true });
+  return join(dir, "data", "budget.db");
+}
+
+export function openDb(path: string): Db {
+  const raw = new DatabaseSync(path);
+  raw.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000");
+  const whole = <T>(work: () => T): T => {
+    raw.exec("BEGIN IMMEDIATE");
+    try {
+      const out = work();
+      raw.exec("COMMIT");
+      return out;
+    } catch (e) {
+      raw.exec("ROLLBACK");
+      throw e;
+    }
+  };
+  const version = () => Number(raw.prepare("PRAGMA user_version").get()?.user_version);
+  if (version() > STEPS.length) throw new Error("budget.db was written by a newer version of Budget");
+  while (version() < STEPS.length) {
+    whole(() => {
+      const at = version();
+      raw.exec(STEPS[at] ?? "");
+      raw.exec(`PRAGMA user_version = ${at + 1}`);
+    });
+  }
+  const run = ({ sql, params = [] }: Statement) => Number(raw.prepare(sql).run(...params).changes);
+  return {
+    all: async <T>(sql: string, params: Value[] = []) => raw.prepare(sql).all(...params) as T[],
+    first: async <T>(sql: string, params: Value[] = []) => (raw.prepare(sql).get(...params) ?? null) as T | null,
+    run: async (sql, params = []) => run({ sql, params }),
+    batch: async (statements) => whole(() => statements.map(run)),
+  };
+}
