@@ -1,11 +1,13 @@
 // Budget's routes, on any host: its API under /api/. The hub's health check reads GET /api/health. Every other answer
 // holds personal data: `no-store`, so the page keeps none of it on the device (SPEC.md §7).
+import { dirname } from "node:path";
 import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { Refus } from "./core/statement.ts";
 import { dataFile, openDb } from "./db.ts";
 import type { EnableBanking } from "./enablebanking.ts";
 import { createLiaisons, type Liaisons } from "./liaisons.ts";
+import { loadBanque } from "./setting.ts";
 import { createStore, type Fichier, type Store } from "./store.ts";
 
 /** The largest file taken, before its base64: years of statements are far below. */
@@ -35,9 +37,13 @@ function fichier(b: Record<string, unknown>): Fichier {
 
 /**
  * The routes on the store given, else on the app's own file, opened at the first request that needs it. `banque` is the
- * optional bank connection: without it, its routes say so and nothing else changes.
+ * optional bank connection, by default the one set up beside the app's own file: without it, its routes say so and
+ * nothing else changes.
  */
-export function createApp(given?: Store, banque: { api: EnableBanking | null; liaisons?: Liaisons } = { api: null }): Hono {
+export function createApp(
+  given?: Store,
+  banque: { api: EnableBanking | null; liaisons?: Liaisons } = { api: given ? null : loadBanque(dirname(dataFile())) },
+): Hono {
   let opened = given;
   let linked = banque.liaisons;
   const { api } = banque;

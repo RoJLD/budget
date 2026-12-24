@@ -14,4 +14,4 @@
 - CSV files with a payment service's or a neobank's French headings are read as published: pending and memo rows are
   ignored, and an odd quote in a label no longer makes a good file unreadable.
 - An optional bank connection through Enable Banking, off until it is set up (`BANK-CONNECTION.md`): read only, a
-  preview before anything is written. Not tried on the real service yet.
+  preview before anything is written. Its setting names the key's file. Not tried on the real service yet.
