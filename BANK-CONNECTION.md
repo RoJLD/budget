@@ -32,13 +32,14 @@ These steps are the owner's: they create an account, accept terms and handle a k
    address on `localhost` is not known. An address on someone else's site would show them the code, which is of no use
    without the key.
 2. Link the accounts to the application in the control panel.
-3. Save the private key as `budget-enable-banking` in the machine's secrets store, readable by its owner only. Never in this folder.
-4. Write `data/enable-banking.json`, which git ignores:
+3. Save the private key where the machine keeps its secrets, readable by its owner only. Never in this folder.
+4. Write `data/enable-banking.json`, which git ignores. `cle` is the key's file, an absolute path:
 
    ```json
-   { "application": "the application's identifier", "retour": "https://the-return-address/" }
+   { "application": "the application's identifier", "retour": "https://the-return-address/", "cle": "/path/to/the/key" }
    ```
 
-5. Restart Budget. « Récupérer depuis la banque » appears in the tab « Importer ».
+5. Restart Budget. « Récupérer depuis la banque » appears in the tab « Importer ». If it does not, the server's log
+   says that the setting or the key is unreadable.
 
 To stop: remove the connection in Budget, which ends the consent, then delete the two files.

@@ -1,12 +1,16 @@
 // The optional bank connection, against an invented intermediary that answers in the documented format. No network, no
 // real key: the RSA key is made for the test, the bank, the accounts and the operations do not exist.
 import { createPublicKey, generateKeyPairSync, verify } from "node:crypto";
-import { describe, expect, it } from "vitest";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app.ts";
 import { readTransactions } from "../src/core/openbanking.ts";
 import { openDb } from "../src/db.ts";
 import { createEnableBanking } from "../src/enablebanking.ts";
 import { createLiaisons, type Liaison } from "../src/liaisons.ts";
+import { loadBanque } from "../src/setting.ts";
 import { createStore, type Apercu } from "../src/store.ts";
 import { BANQUE, bytes } from "./helpers.ts";
 
@@ -107,6 +111,28 @@ describe("without a setting", () => {
     const app = createApp(createStore(openDb(":memory:")));
     expect(await (await app.request("/api/banque")).json()).toEqual({ reglee: false, liaisons: [] });
     expect((await app.request("/api/banque/banques")).status).toBe(404);
+  });
+  it("reads the setting and the key it names; an unreadable one leaves the connection off, without quoting it", () => {
+    const dir = mkdtempSync(join(tmpdir(), "budget-"));
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const set = (value: string) => writeFileSync(join(dir, "enable-banking.json"), value);
+    try {
+      expect(loadBanque(dir)).toBeNull();
+      expect(log).not.toHaveBeenCalled();
+      const cle = join(dir, "cle.pem");
+      writeFileSync(cle, privateKey);
+      set(JSON.stringify({ application: "a", retour: "https://localhost/", cle }));
+      expect(loadBanque(dir)).not.toBeNull();
+      for (const bad of ["{secret", JSON.stringify({ application: "a", retour: "https://localhost/", cle: "cle.pem" }), JSON.stringify({ application: "a", retour: "https://localhost/", cle: join(dir, "absente-secret") })]) {
+        set(bad);
+        expect(loadBanque(dir)).toBeNull();
+      }
+      expect(log).toHaveBeenCalledTimes(3);
+      expect(JSON.stringify(log.mock.calls)).not.toContain("secret");
+    } finally {
+      log.mockRestore();
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
   it("refuses a return address that is not https, or a key that is not RSA", () => {
     expect(() => createEnableBanking({ application: "a", cle: privateKey, retour: "http://localhost/" })).toThrow("https");
