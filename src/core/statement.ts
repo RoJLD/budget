@@ -17,7 +17,7 @@ export interface Rejet {
 }
 
 export interface Releve {
-  format: "ofx" | "csv";
+  format: "ofx" | "csv" | "banque";
   operations: Operation[];
   rejets: Rejet[];
   /** What the reader chose and the user should check. */
@@ -26,10 +26,10 @@ export interface Releve {
 
 /** A request or a file refused whole; its message is shown as it is. */
 export class Refus extends Error {
-  readonly status: 400 | 404 | 409 | 422;
+  readonly status: 400 | 404 | 409 | 422 | 502;
   /** The accounts to choose from, when the file holds several. */
   readonly comptes: string[] | undefined;
-  constructor(message: string, status: 400 | 404 | 409 | 422 = 422, comptes?: string[]) {
+  constructor(message: string, status: 400 | 404 | 409 | 422 | 502 = 422, comptes?: string[]) {
     super(message);
     this.status = status;
     this.comptes = comptes;

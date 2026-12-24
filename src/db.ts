@@ -51,6 +51,23 @@ const STEPS = [
   );
   CREATE INDEX lignes_date ON lignes (date);
   CREATE INDEX lignes_import ON lignes (import);`,
+  // The bank connections: `id` is the state sent with the request, `session` stays empty until the consent is given.
+  `CREATE TABLE liaisons (
+    id TEXT PRIMARY KEY,
+    banque TEXT NOT NULL,
+    pays TEXT NOT NULL,
+    session TEXT,
+    jusqu_au TEXT NOT NULL,
+    cree_le TEXT NOT NULL
+  );
+  CREATE TABLE liaison_comptes (
+    liaison TEXT NOT NULL REFERENCES liaisons (id) ON DELETE CASCADE,
+    uid TEXT NOT NULL,
+    empreinte TEXT NOT NULL UNIQUE,
+    nom TEXT NOT NULL,
+    compte INTEGER REFERENCES comptes (id) ON DELETE SET NULL,
+    PRIMARY KEY (liaison, uid)
+  );`,
 ];
 
 /** `data/budget.db` in the app's folder, found from the sources or from the built server. */
