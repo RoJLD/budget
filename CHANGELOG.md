@@ -4,6 +4,8 @@
 
 ### Added
 
+- Installation without the hub: `setup.mjs` takes the kit `kit.json` names, then `tools/app.mjs` opens, updates (with a
+  copy of the data and a way back), links to the hub and unlinks, the data where it is.
 - Budget's look, « Billet » (`web/look.css`, `web/look.json`): the green of a banknote and a pink main button, by day and
   by night; the name and the tabs in a green bar; the titles in Zilla Slab, kept in `web/fonts/` (SIL Open Font License).
   The app keeps its own web manifest, for its green. Day or night is shared with the other apps of the same browser
