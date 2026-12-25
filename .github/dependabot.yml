@@ -1,0 +1,11 @@
+# The app's own copy, tracked although this path is in the kit's block of .gitignore (git add -f): it follows the CI's
+# actions. This repo declares no library: the server's and the page's come with the kit, followed there.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]

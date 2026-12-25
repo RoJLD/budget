@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Changed
+
+- The kit is 0.52.5 (0.47.1 before). The server refuses a request over 32 MiB before reading it, a write sent by another
+  site, and a visitor's address it cannot trust. On a computer already set up, `node tools/app.mjs update --apply` takes it.
+- `.github/dependabot.yml`: a weekly pull request for the CI's actions.
+
 ### Added
 
 - Installation without the hub: `setup.mjs` takes the kit `kit.json` names, then `tools/app.mjs` opens, updates (with a
