@@ -20,4 +20,4 @@ jobs:
       - name: Install what the tests need
         run: npm install --no-save --no-package-lock --ignore-scripts vitest@5.1.2 hono@4.13.23
       - name: Tests
-        run: npx vitest run tests/core.test.ts tests/db.test.ts tests/app.test.ts tests/banque.test.ts
+        run: npx vitest run tests/core.test.ts tests/db.test.ts tests/app.test.ts tests/banque.test.ts tests/setup.test.ts
