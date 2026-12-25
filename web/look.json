@@ -1,0 +1,7 @@
+{
+  "v": 1,
+  "kind": "hubui.look/v1",
+  "id": "budget",
+  "name": "Budget",
+  "palettes": [{ "id": "billet", "name": "Billet" }]
+}

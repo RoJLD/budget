@@ -1,0 +1,26 @@
+/* Budget's look, « Billet »: the green of an engraved banknote, the pink of its watermark. Its colours are written here
+   and nowhere else, under the kit's names (/ui/tokens.css lists them), each by day then by night. Loaded after the
+   kit's ui/*.css. The titles' face, Zilla Slab, is kept beside the app: nothing is asked of the network. */
+@font-face {
+  font-family: "Zilla Slab";
+  src: url("/fonts/zilla-slab-700.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+:root, [data-palette="billet"] {
+  --ui-font-title: "Zilla Slab", Rockwell, Georgia, serif;
+  --ui-bg: light-dark(#ffffff, #0b1714);
+  --ui-panel: light-dark(#edf6f2, #142621);
+  --ui-ink: light-dark(#0c231d, #e8f4ef);
+  --ui-mute: light-dark(#466259, #a2bcb3);
+  --ui-line: light-dark(#cfe3db, #29423a);
+  --ui-rule: light-dark(#759389, #5b7f73);
+  --ui-accent: light-dark(#0f6353, #7ed0ba);
+  --ui-on-accent: light-dark(#ffffff, #0b1714);
+  --ui-bar: light-dark(#0f5c4d, #0c4a3e);
+  --ui-bar-deep: light-dark(#0a4237, #07332a);
+  --ui-on-bar: #ffffff;
+  --ui-primary: #f5bfd0;
+  --ui-on-primary: #3a0d1d;
+  --ui-primary-line: light-dark(#b5627e, #f5bfd0);
+}
