@@ -15,9 +15,9 @@
 <link rel="stylesheet" href="/look.css">
 <style>
 body{padding-bottom:96px}
-.ui-bar{padding-inline:max(var(--ui-space-4),calc((100% - var(--ui-wrap)) / 2 + var(--ui-space-4)))}
-.ui-bar h1{margin:0 auto 0 0;padding-inline-start:0;font-size:1.6rem}
-.ui-bar [role=tablist]{padding:0;border:0;align-items:stretch}
+.ui-bar{display:flex;flex-wrap:wrap;background:var(--ui-bar);color:var(--ui-on-bar);padding-inline:max(var(--ui-space-4),calc((100% - var(--ui-wrap)) / 2 + var(--ui-space-4)))}
+.ui-bar h1{align-self:center;margin:0 auto 0 0;padding-inline-start:0;font-size:1.6rem}
+.ui-bar [role=tablist]{display:flex;padding:0;border:0;align-items:stretch}
 .ui-bar [role=tab]{min-height:52px;padding:0 14px;border:0;border-radius:0;background:none;color:inherit}
 .ui-bar [role=tab][aria-selected=true]{background:var(--ui-bar-deep);font-weight:600;box-shadow:inset 0 -3px var(--ui-primary)}
 [role=tabpanel]{display:grid;gap:var(--ui-space-4);padding-block:var(--ui-space-4)}
