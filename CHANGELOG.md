@@ -4,7 +4,9 @@
 
 ### Changed
 
-- The kit is 0.54.1: after an update, the page is all new, where the browser could keep part of the old one for hours. The
+- The kit is 0.59.0: on a phone, tabs wrap onto a second line, where the last ones could be hidden past the edge. On a computer
+  already set up, `node tools/app.mjs update --apply` takes it.
+- With the kit 0.54.1, after an update, the page is all new, where the browser could keep part of the old one for hours. The
   first opening after this update can still show the old page.
 - With the kit 0.54.0 (0.47.1 before), the server refuses a request over 32 MiB before reading it, a write sent by another
   site, and a visitor's address it cannot trust. On a computer already set up, `node tools/app.mjs update --apply` takes it.
