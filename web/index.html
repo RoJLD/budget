@@ -4,31 +4,41 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Budget</title>
-<meta name="theme-color" content="#2f5d8a">
+<meta name="theme-color" content="#0f5c4d">
+<script src="/ui/look.js" data-look="budget"></script>
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icons/icon-192.png">
 <link rel="stylesheet" href="/ui/tokens.css">
 <link rel="stylesheet" href="/ui/base.css">
 <link rel="stylesheet" href="/ui/motion.css">
+<link rel="stylesheet" href="/look.css">
 <style>
-body{padding-block:var(--ui-space-6) 96px}
+body{padding-bottom:96px}
+.ui-bar{display:flex;flex-wrap:wrap;background:var(--ui-bar);color:var(--ui-on-bar);padding-inline:max(var(--ui-space-4),calc((100% - var(--ui-wrap)) / 2 + var(--ui-space-4)))}
+.ui-bar h1{align-self:center;margin:0 auto 0 0;padding-inline-start:0;font-size:1.6rem}
+.ui-bar [role=tablist]{display:flex;padding:0;border:0;align-items:stretch}
+.ui-bar [role=tab]{min-height:52px;padding:0 14px;border:0;border-radius:0;background:none;color:inherit}
+.ui-bar [role=tab][aria-selected=true]{background:var(--ui-bar-deep);font-weight:600;box-shadow:inset 0 -3px var(--ui-primary)}
 [role=tabpanel]{display:grid;gap:var(--ui-space-4);padding-block:var(--ui-space-4)}
 form,.filtres{display:flex;flex-wrap:wrap;gap:var(--ui-space-3);align-items:end}
 .montant{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .scroll{overflow-x:auto}
 .actions{display:flex;flex-wrap:wrap;gap:var(--ui-space-2);align-items:center}
+[role=tabpanel]>p{margin:0}
 ul.simple{margin:0;padding-inline-start:1.2em}
 </style>
 </head>
-<body class="wrap">
+<body>
+<header class="ui-bar">
 <h1>Budget</h1>
 <div role="tablist" aria-label="Écrans">
 <button type="button" role="tab" id="tab-lignes" aria-controls="lignes">Lignes</button>
 <button type="button" role="tab" id="tab-importer" aria-controls="importer">Importer</button>
 <button type="button" role="tab" id="tab-comptes" aria-controls="comptes">Comptes</button>
 </div>
-<main>
+</header>
+<main class="wrap">
 <section role="tabpanel" id="lignes" aria-labelledby="tab-lignes">
 <div class="filtres">
 <div class="field"><label for="f-mois">Mois</label><select id="f-mois"></select></div>
@@ -79,9 +89,9 @@ ul.simple{margin:0;padding-inline-start:1.2em}
 <p id="c-etat" role="status"></p>
 <div id="c-liste"></div>
 </section>
-</main>
 <p id="push" class="mute" hidden>Notifications : <span id="push-state" role="status">…</span> <button id="push-on" type="button" hidden>Activer</button> <button id="push-off" type="button" hidden>Désactiver</button> <button id="push-test" type="button" hidden>Tester</button></p>
 <p data-dev-only>Mode dev : l'API est sous <code>/api/</code>, la page dans <code>web/</code>.</p>
+</main>
 <script src="/ui/hubui.js"></script>
 <script src="/ui/hubui-forms.js"></script>
 <script src="/ui/motion.js"></script>

@@ -4,6 +4,10 @@
 
 ### Added
 
+- Budget's look, « Billet » (`web/look.css`, `web/look.json`): the green of a banknote and a pink main button, by day and
+  by night; the name and the tabs in a green bar; the titles in Zilla Slab, kept in `web/fonts/` (SIL Open Font License).
+  The app keeps its own web manifest, for its green. Day or night is shared with the other apps of the same browser
+  from kit 0.44.0 on.
 - Accounts, named by the user; a name that looks like an account number is refused.
 - Import of OFX (1.x and 2.x) and CSV statements: a preview first, then everything or nothing. The same file imported
   twice adds nothing, two identical operations of one day stay two lines, and an import can be undone.
