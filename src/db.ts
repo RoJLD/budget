@@ -70,8 +70,11 @@ const STEPS = [
   );`,
 ];
 
-/** `data/budget.db` in the app's folder, found from the sources or from the built server. */
+/** `data/budget.db` in the app's folder, found from the sources or from the built server, or the file BUDGET_FILE names:
+ *  tests/pages.test.ts clicks everywhere, never on the owner's data. */
 export function dataFile(): string {
+  const named = process.env["BUDGET_FILE"];
+  if (named) return named;
   let dir = dirname(fileURLToPath(import.meta.url));
   while (!existsSync(join(dir, "kit.json")) && dirname(dir) !== dir) dir = dirname(dir);
   mkdirSync(join(dir, "data"), { recursive: true });

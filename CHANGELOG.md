@@ -4,6 +4,10 @@
 
 ### Changed
 
+- The kit is 0.79.2 (0.59.0 before) and comes from its public repo, app-kit: `node setup.mjs --apply` needs no address any more. On a
+  computer already set up, `update` still asks the former address, which does not have this version. Once: `node tools/app.mjs copy`,
+  `node tools/app.mjs stop`, `git pull`, then `node setup.mjs --apply`. Later updates work as before.
+- `BUDGET_FILE` names another file than `data/budget.db`: the test that clicks everywhere no longer writes in it.
 - The kit is 0.59.0: on a phone, tabs wrap onto a second line, where the last ones could be hidden past the edge. On a computer
   already set up, `node tools/app.mjs update --apply` takes it.
 - With the kit 0.54.1, after an update, the page is all new, where the browser could keep part of the old one for hours. The

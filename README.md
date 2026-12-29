@@ -15,12 +15,12 @@ npx vitest run tests/core.test.ts tests/db.test.ts tests/app.test.ts tests/banqu
 
 ## Installing it
 
-The app runs on a private web kit (server, styles, service worker), installed beside these files and not published:
-`kit.json` names the commit it takes. Without access to that kit, this repo is for reading. With it, Node 24 and git:
+The app runs on a public web kit, [app-kit](https://github.com/RoJLD/app-kit) (server, styles, service worker), installed
+beside these files and not committed here: `kit.json` names the commit it takes. With Node 24, pnpm and git:
 
 ```bash
-node setup.mjs --kit <the kit's folder or git address>            # the plan
-node setup.mjs --kit <the kit's folder or git address> --apply    # the kit, the dependencies and, on Windows, the icons
+node setup.mjs            # the plan
+node setup.mjs --apply    # the kit, the dependencies and, on Windows, the icons
 ```
 
 | Then | What |

@@ -1,4 +1,4 @@
-# Budget's own tests. The web kit it runs on is private and not in this repo, so the kit's checks run elsewhere.
+# Budget's own tests. The web kit it runs on is not in this repo (`kit.json` names it), so the kit's checks run elsewhere.
 name: ci
 
 on:
