@@ -70,8 +70,8 @@ const STEPS = [
   );`,
 ];
 
-/** `data/budget.db` in the app's folder, found from the sources or from the built server, or the file BUDGET_FILE names:
- *  tests/pages.test.ts clicks everywhere, never on the owner's data. */
+/** `data/budget.db` in the app's folder, found from the sources or from the built server, or, for the tests alone, the file
+ *  BUDGET_FILE names: tests/pages.test.ts clicks everywhere, never on the owner's data. The copies do not know that file. */
 export function dataFile(): string {
   const named = process.env["BUDGET_FILE"];
   if (named) return named;

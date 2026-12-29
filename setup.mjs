@@ -1,4 +1,4 @@
-// Installs this app on a computer without the hub. Node 24 and git are needed.
+// Installs this app on a computer without the hub. Node 24, pnpm and git are needed.
 //
 //   node setup.mjs            the plan
 //   node setup.mjs --apply    does it
