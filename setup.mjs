@@ -1,10 +1,11 @@
-// Installs this app on a computer without the hub. Node 24, git and access to the private web kit are needed.
+// Installs this app on a computer without the hub. Node 24, pnpm and git are needed.
 //
-//   node setup.mjs --kit <the kit's folder or git address>            the plan
-//   node setup.mjs --kit <the kit's folder or git address> --apply    does it
+//   node setup.mjs            the plan
+//   node setup.mjs --apply    does it
 //
-// The kit is not in this repo: this file brings the commit kit.json names (kit_commit) into data/kit, out of git, and
-// hands over to the kit's own code there. Then tools/app.mjs opens, updates and links the app.
+// The kit is not in this repo: this file brings the commit kit.json names (kit_commit) into data/kit, out of git,
+// from the kit's public repo (or --kit <folder or git address>), and hands over to the kit's own code
+// there. Then tools/app.mjs opens, updates and links the app.
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -12,7 +13,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const root = dirname(fileURLToPath(import.meta.url));
 const clone = join(root, "data", "kit");
-const known = join(root, "data", "kit.json");
+const publicKit = "https://github.com/RoJLD/app-kit";
 const refuse = (why) => {
   console.error(`refused: ${why}`);
   process.exit(2);
@@ -21,9 +22,9 @@ const refuse = (why) => {
 const args = process.argv.slice(2);
 const apply = args.includes("--apply");
 const at = args.indexOf("--kit");
-const given = at >= 0 ? args[at + 1] : existsSync(known) ? JSON.parse(readFileSync(known, "utf8")).source : undefined;
+const given = at >= 0 ? args[at + 1] : publicKit;
 const rest = args.filter((a, i) => a !== "--apply" && a !== "--kit" && (at < 0 || i !== at + 1));
-if (rest.length || !given || given.startsWith("-")) refuse("node setup.mjs --kit <the kit's folder or git address> [--apply]");
+if (rest.length || !given || given.startsWith("-")) refuse("node setup.mjs [--kit <the kit's folder or git address>] [--apply]");
 if (/:\/\/[^/@]*:[^/@]*@/.test(given)) refuse("no password in the address: git asks for it, or its credential helper gives it");
 if (Number(process.versions.node.split(".")[0]) < 24) refuse(`Node 24 or later is needed, this one is ${process.versions.node}`);
 const source = existsSync(given) ? resolve(given) : given;

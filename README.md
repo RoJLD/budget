@@ -15,12 +15,12 @@ npx vitest run tests/core.test.ts tests/db.test.ts tests/app.test.ts tests/banqu
 
 ## Installing it
 
-The app runs on a private web kit (server, styles, service worker), installed beside these files and not published:
-`kit.json` names the commit it takes. Without access to that kit, this repo is for reading. With it, Node 24 and git:
+The app runs on a public web kit, [app-kit](https://github.com/RoJLD/app-kit) (server, styles, service worker), installed
+beside these files and not committed here: `kit.json` names the commit it takes. With Node 24, pnpm and git:
 
 ```bash
-node setup.mjs --kit <the kit's folder or git address>            # the plan
-node setup.mjs --kit <the kit's folder or git address> --apply    # the kit, the dependencies and, on Windows, the icons
+node setup.mjs            # the plan
+node setup.mjs --apply    # the kit, the dependencies and, on Windows, the icons
 ```
 
 | Then | What |
@@ -33,10 +33,12 @@ node setup.mjs --kit <the kit's folder or git address> --apply    # the kit, the
 ## Data
 
 Statements and the database live in `data/`, which git ignores: never commit one. Every example here is invented. The
-copies the app makes are in `data/backups/`, on the same disk: they undo a mistake, they do not replace a backup. A
-new bank's CSV headings go in `src/core/csv.ts`, with a test.
+copies the app makes are in `~/.brain/app-copies/budget/` (`HUB_APP_COPIES` names another folder), on the same disk: they undo a
+mistake, they do not replace a backup. A copy goes after 14 days, those made before 2026-12-29 in `data/backups/` too. To erase
+your data, erase `data/` and that folder. A new bank's CSV headings go in `src/core/csv.ts`, with a test.
 
-An optional bank connection, off by default, sends requests to a third party: `BANK-CONNECTION.md`.
+Started without the hub, the app asks GitHub for a new version when it starts, then once a day: it sends nothing of your data and
+takes nothing by itself. An optional bank connection, off by default, sends requests to a third party: `BANK-CONNECTION.md`.
 
 ## Licence
 

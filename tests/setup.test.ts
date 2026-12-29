@@ -21,8 +21,14 @@ it("plans without writing anything", () => {
   expect(existsSync(join(dir, "data"))).toBe(false);
 });
 
-it("refuses no kit, an unknown word, an option in the address's place and a password in it", () => {
-  for (const args of [[], ["--fast", "--kit", "x"], ["--kit", "--apply"], ["--kit", `https://${["me", "secret"].join(":")}@example.test/kit.git`, "--apply"]]) {
+it("plans to take the kit from its public repo when no address is given", () => {
+  const r = setup();
+  expect(r.status).toBe(0);
+  expect(r.stdout).toContain("from https://github.com/RoJLD/app-kit,");
+});
+
+it("refuses an unknown word, an option in the address's place and a password in it", () => {
+  for (const args of [["--fast", "--kit", "x"], ["--kit", "--apply"], ["--kit", `https://${["me", "secret"].join(":")}@example.test/kit.git`, "--apply"]]) {
     const r = setup(...args);
     expect(r.status).toBe(2);
     expect(r.stderr).not.toContain("secret");
