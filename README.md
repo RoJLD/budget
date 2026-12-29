@@ -34,10 +34,11 @@ node setup.mjs --apply    # the kit, the dependencies and, on Windows, the icons
 
 Statements and the database live in `data/`, which git ignores: never commit one. Every example here is invented. The
 copies the app makes are in `~/.brain/app-copies/budget/` (`HUB_APP_COPIES` names another folder), on the same disk: they undo a
-mistake, they do not replace a backup. Copies made before 2026-12-29 stay in `data/backups/`. To erase your data, erase both. A
-new bank's CSV headings go in `src/core/csv.ts`, with a test.
+mistake, they do not replace a backup. A copy goes after 14 days, those made before 2026-12-29 in `data/backups/` too. To erase
+your data, erase `data/` and that folder. A new bank's CSV headings go in `src/core/csv.ts`, with a test.
 
-An optional bank connection, off by default, sends requests to a third party: `BANK-CONNECTION.md`.
+Started without the hub, the app asks GitHub for a new version when it starts, then once a day: it sends nothing of your data and
+takes nothing by itself. An optional bank connection, off by default, sends requests to a third party: `BANK-CONNECTION.md`.
 
 ## Licence
 
