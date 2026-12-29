@@ -38,7 +38,7 @@ mistake, they do not replace a backup. A copy goes after 14 days, those made bef
 your data, erase `data/` and that folder. A new bank's CSV headings go in `src/core/csv.ts`, with a test.
 
 Started without the hub, the app asks GitHub for a new version when it starts, then once a day: it sends nothing of your data and
-takes nothing by itself. An optional bank connection, off by default, sends requests to a third party: `BANK-CONNECTION.md`.
+takes nothing by itself. Its page says what is new, with a button, « Mettre à jour et relancer », on that computer. An optional bank connection, off by default, sends requests to a third party: `BANK-CONNECTION.md`.
 
 ## Licence
 

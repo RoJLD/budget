@@ -25,6 +25,7 @@
 
 ### Added
 
+- The page says that a new version is out, with what is new and « Mettre à jour et relancer », when the app is not linked to the hub.
 - Installation without the hub: `setup.mjs` takes the kit `kit.json` names, then `tools/app.mjs` opens, updates (with a
   copy of the data and a way back), links to the hub and unlinks, the data where it is.
 - Budget's look, « Billet » (`web/look.css`, `web/look.json`): the green of a banknote and a pink main button, by day and
