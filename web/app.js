@@ -321,3 +321,7 @@ import("/kit/push.js")
     $("push").hidden = false;
   })
   .catch(() => undefined);
+
+// A version that is out (the kit's ADR-2026-12-26-kit-update-notice): a band at the top, its news, « Mettre à jour et relancer ».
+// The kit's server looks for it; nothing shows when the hub opens the app.
+import("/kit/update.js").then(({ mountUpdate }) => mountUpdate({ app: "Budget" })).catch(() => undefined);
