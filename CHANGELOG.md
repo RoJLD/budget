@@ -4,6 +4,8 @@
 
 ### Changed
 
+- The kit is 0.100.1 (0.79.2 before). An app opened by its icon just as an update ends keeps its server: before, it could no longer be
+  opened, stopped or updated until the computer restarted.
 - The kit is 0.79.2 (0.59.0 before) and comes from its public repo, app-kit: `node setup.mjs --apply` needs no address any more. On a
   computer already set up, `update` still asks the former address, which does not have this version. Once: `node tools/app.mjs copy`,
   `node tools/app.mjs stop`, `git pull`, then `node setup.mjs --apply`. Later updates work as before.
