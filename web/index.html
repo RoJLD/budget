@@ -27,6 +27,27 @@ form,.filtres{display:flex;flex-wrap:wrap;gap:var(--ui-space-3);align-items:end}
 .actions{display:flex;flex-wrap:wrap;gap:var(--ui-space-2);align-items:center}
 [role=tabpanel]>p{margin:0}
 ul.simple,ol.simple{margin:0;padding-inline-start:1.2em}
+#p-phrase{font-size:clamp(1.7rem,4vw,2.5rem);line-height:1.08;margin:0 0 var(--ui-space-2);text-wrap:balance}
+#p-annonce p{margin:0}
+#p-corps{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--ui-space-5)}
+#p-corps p,#p-corps figure{margin:0}
+#p-chiffres{display:flex;flex-wrap:wrap;gap:var(--ui-space-3) var(--ui-space-6);margin:0}
+#p-chiffres dt{color:var(--ui-mute);font-size:var(--ui-text-sm)}
+#p-chiffres dd{margin:0;font-size:1.5rem;font-weight:600}
+.reglages{display:flex;flex-wrap:wrap;gap:var(--ui-space-3) var(--ui-space-4);align-items:end}
+.reglages input{box-sizing:border-box;width:9rem;text-align:right;font-variant-numeric:tabular-nums}
+.reglages .field{font-size:1rem}
+.seg button:not([aria-pressed=true]){background:var(--ui-panel)}
+#p-graphe{display:block;width:100%;height:220px;overflow:visible}
+#p-graphe .ok{fill:var(--ui-accent)}
+#p-graphe .sous{fill:var(--ui-primary);stroke:var(--ui-primary-line)}
+#p-graphe text{fill:var(--ui-ink);font-size:13px;font-variant-numeric:tabular-nums}
+#p-graphe .mois{fill:var(--ui-mute)}
+#p-graphe .fort{font-weight:700;paint-order:stroke;stroke:var(--ui-bg);stroke-width:5px;stroke-linejoin:round}
+#p-graphe .reserve{stroke:var(--ui-ink);stroke-width:1.5;stroke-dasharray:5 4}
+#p-grille{position:relative;height:640px;border:1px solid var(--ui-line);border-radius:var(--ui-radius);overflow:hidden}
+#prevision [hidden]{display:none}
+@media(max-width:600px){.reglages .field{flex:1 1 42%}.reglages input{width:100%}.seg{flex:1 1 100%}.seg button{flex:1;padding:0 8px}#p-grille{height:560px}#p-chiffres{gap:var(--ui-space-3) var(--ui-space-5)}}
 </style>
 </head>
 <body>
@@ -35,6 +56,7 @@ ul.simple,ol.simple{margin:0;padding-inline-start:1.2em}
 <div role="tablist" aria-label="Écrans">
 <button type="button" role="tab" id="tab-valider" aria-controls="valider">À valider</button>
 <button type="button" role="tab" id="tab-mois" aria-controls="mois">Mois</button>
+<button type="button" role="tab" id="tab-prevision" aria-controls="prevision">Prévision</button>
 <button type="button" role="tab" id="tab-lignes" aria-controls="lignes">Lignes</button>
 <button type="button" role="tab" id="tab-importer" aria-controls="importer">Importer</button>
 <button type="button" role="tab" id="tab-regles" aria-controls="regles">Règles</button>
@@ -54,6 +76,29 @@ ul.simple,ol.simple{margin:0;padding-inline-start:1.2em}
 <div id="m-detail"></div>
 <p id="m-partage" class="mute"></p>
 <div id="m-liens" class="card" hidden></div>
+</section>
+<section role="tabpanel" id="prevision" aria-labelledby="tab-prevision" hidden>
+<div id="p-annonce" aria-live="polite"><h2 id="p-phrase">Prévision sur 12 mois</h2><p id="p-detail"></p></div>
+<div id="p-corps" hidden>
+<dl id="p-chiffres">
+<div><dt id="p-fin-mois">Solde à la fin</dt><dd id="p-fin"></dd></div>
+<div><dt>Reste par mois, en moyenne</dt><dd id="p-reste"></dd></div>
+<div><dt>Mois sous la réserve</dt><dd id="p-sous"></dd></div>
+</dl>
+<figure class="fig" id="p-figure"><svg id="p-graphe" role="img"></svg><figcaption id="p-legende"></figcaption></figure>
+<button type="button" class="btn" id="p-avancer" hidden></button>
+<div class="reglages">
+<div class="seg" role="group" aria-label="Cas"><button type="button" data-cas="prudent">Prudent</button><button type="button" data-cas="normal">Normal</button><button type="button" data-cas="favorable">Favorable</button></div>
+<div class="field"><label for="p-depart" id="p-depart-nom">Solde de départ (€)</label><input id="p-depart" inputmode="text" autocomplete="off"></div>
+<div class="field"><label for="p-reserve">Réserve (€)</label><input id="p-reserve" inputmode="decimal" autocomplete="off"></div>
+<div class="field"><label for="p-revenus">Revenus (%)</label><input id="p-revenus" inputmode="text" autocomplete="off"></div>
+<div class="field"><label for="p-prix">Prix sur l'an (%)</label><input id="p-prix" inputmode="text" autocomplete="off"></div>
+</div>
+<p id="p-source" class="mute"></p>
+<div id="p-grille"></div>
+<p class="mute">Dans la feuille « Hypothèses », en bas du tableau : « Ta valeur » remplace une moyenne, et les dépenses prévues une fois s'ajoutent à droite.</p>
+</div>
+<div class="actions"><button type="button" class="btn" id="p-exporter" hidden>Télécharger une copie Excel</button><button type="button" class="btn" id="p-repartir" hidden>Repartir de mes relevés</button><span id="p-etat" role="status"></span></div>
 </section>
 <section role="tabpanel" id="lignes" aria-labelledby="tab-lignes">
 <div class="filtres">

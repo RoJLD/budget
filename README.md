@@ -10,7 +10,7 @@ Node 24. The readers, the store and the API are tested without anything else fro
 
 ```bash
 npm install --no-save --no-package-lock vitest@5.1.2 hono@4.13.23
-npx vitest run tests/core.test.ts tests/db.test.ts tests/app.test.ts tests/banque.test.ts tests/setup.test.ts tests/classement.test.ts
+npx vitest run tests/core.test.ts tests/db.test.ts tests/app.test.ts tests/banque.test.ts tests/setup.test.ts tests/classement.test.ts tests/prevision.test.ts
 ```
 
 ## Installing it
@@ -49,4 +49,4 @@ answer is kept with those of the owner's other apps, in `~/.brain/app-links.json
 
 ## Licence
 
-All rights reserved, see `LICENSE`.
+All rights reserved, see `LICENSE`. The spreadsheet in `web/ironcalc/` has its own open licences, in `web/ironcalc/LICENCES.txt`.

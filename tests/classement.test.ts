@@ -166,7 +166,7 @@ it("keeps the lines of a data file made before the categories", async () => {
   const raw = new DatabaseSync(file);
   raw.exec(`ALTER TABLE lignes DROP COLUMN origine; ALTER TABLE lignes DROP COLUMN virement;
     PRAGMA foreign_keys = OFF; PRAGMA writable_schema = OFF;
-    ALTER TABLE lignes DROP COLUMN categorie; DROP TABLE regles; DROP TABLE categories; PRAGMA user_version = 2;
+    ALTER TABLE lignes DROP COLUMN categorie; DROP TABLE regles; DROP TABLE categories; DROP TABLE prevision; PRAGMA user_version = 2;
     INSERT INTO comptes (id, nom, cree_le) VALUES (1, 'Exemple', 'x');
     INSERT INTO imports VALUES ('i', 1, 'f', 's', 'csv', 'x', 1, 0, 0);
     INSERT INTO lignes (compte, import, date, libelle, montant, cle, compartiment) VALUES (1, 'i', '2026-11-02', 'EXEMPLE', -100, 'c', 'perso');`);

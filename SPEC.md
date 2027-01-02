@@ -16,6 +16,7 @@ Where the everyday money goes each month, without tedious typing. Status: propos
 |---|---|
 | À valider | the pairs that look like a transfer, then the lines no rule settled, the most frequent merchant first; one choice settles a merchant's lines and offers a rule |
 | Mois | income, expenses and balance by compartment, then by category. Planned: spent against budget, an overrun said in words, not by colour alone |
+| Prévision | the balance at the end of each of the next twelve months, in a sentence, three figures and a chart, above the spreadsheet that computes it (§9) |
 | Lignes | every line, filtered by month, account and label; its category, changed by hand |
 | Règles | the rules in their order, a new one tried before it is written; the categories |
 | Importer | a statement is previewed, then confirmed; each past import can be undone whole |
@@ -84,5 +85,25 @@ answer is a no, a yes writes the file at once, and a no erases it. The answer an
 |---|---|---|
 | 1 | Accounts, OFX and CSV import with preview and undo, the list of lines | built |
 | 2 | Categories, rules, À valider, transfers, refunds, the month's totals and their file for Patrimoine | built |
-| 3 | Payment service matching, monthly budgets by category, split lines | planned |
-| 4 | Backup and restore | planned |
+| 3 | The twelve-month forecast, in a spreadsheet | built; its tab says that the spreadsheet is blocked until the kit lets a page run WebAssembly |
+| 4 | Payment service matching, monthly budgets by category, split lines | planned |
+| 5 | Backup and restore | planned |
+
+## 9. The forecast
+
+`design/prevision-maquette.png` is the mockup the owner accepted, on invented data: the screen keeps its colours, words and shapes.
+
+- The averages come from the personal accounts: the last six complete months at most, without the transfers. With no complete
+  month they use the finished ones and say they are provisional. Lines without a category are in « Entrées à valider » or
+  « Sorties à valider ». A large expense already paid raises its category's average: « Ta valeur » corrects it.
+- The workbook has two sheets. « Prévision » has a row per category and a column per month. « Hypothèses » holds the opening
+  balance, the reserve, the change in income and prices, each average, the owner's own value beside it, and the expenses planned once.
+  Every sum is a formula of the workbook; the page only reads its results, through a hidden sheet whose references follow a row
+  that moves.
+- At each opening the averages are written again. « Ta valeur » and the rest are never touched; a category not seen before gets its row.
+- One forecast is kept, as an .xlsx in `data/budget.db`, a second after each change. A change made in another window is refused, never
+  overwritten. A workbook that no longer reads is kept until the owner starts again.
+- Saved by this engine, an .xlsx loses the charts and the Excel tables it may hold: Budget writes only workbooks of its own,
+  never a file of the owner's.
+- The engine and its grid are IronCalc (MIT or Apache-2.0), served by the app from `web/ironcalc/`, at a fixed version;
+  `node scripts/ironcalc/build.mjs` makes that folder again. They need `'wasm-unsafe-eval'` in the page's `script-src`, which only the kit can set.

@@ -91,6 +91,13 @@ const STEPS = [
   ALTER TABLE lignes ADD COLUMN categorie INTEGER REFERENCES categories (id);
   ALTER TABLE lignes ADD COLUMN virement INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE lignes ADD COLUMN origine TEXT CHECK (origine IN ('regle', 'main'));`,
+  // The forecast: one workbook, an .xlsx in base64, with the revision that keeps two windows from writing over each other.
+  `CREATE TABLE prevision (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    classeur TEXT NOT NULL,
+    revision INTEGER NOT NULL,
+    modifie_le TEXT NOT NULL
+  );`,
 ];
 
 /** `data/budget.db` in the app's folder, found from the sources or from the built server, or, for the tests alone, the file
