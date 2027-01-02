@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { createApp } from "../src/app.ts";
+import { createRoutes } from "../src/routes.ts";
 import type { Apercu, Import, Ligne, Store } from "../src/store.ts";
 import { BANQUE, bytes, compteOfx, memoryStore, ofx, operation } from "./helpers.ts";
 
 function budget(store: Store = memoryStore()) {
-  const app = createApp(store);
+  const app = createRoutes(store);
   const call = async <T = { error?: string }>(method: string, path: string, body?: unknown) => {
     const res = await app.request(path, { method, ...(body === undefined ? {} : { headers: { "content-type": "application/json" }, body: JSON.stringify(body) }) });
     return { status: res.status, headers: res.headers, data: (await res.json()) as T };
