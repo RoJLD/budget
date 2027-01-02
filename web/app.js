@@ -502,3 +502,6 @@ import("/kit/links.js").then(({ mountLinks }) => {
   const onAnswer = () => mois().catch(() => undefined);
   return Promise.all([mountLinks("#m-liens", { asked: true, text, onAnswer }), mountLinks("#c-liens", { text, onAnswer })]);
 }).catch(() => undefined);
+
+// When the data was last copied on this computer, and where. Hidden on another device.
+import("/kit/copies.js").then(({ mountCopies }) => mountCopies("#c-copies")).catch(() => undefined);
