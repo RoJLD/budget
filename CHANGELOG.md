@@ -4,6 +4,8 @@
 
 ### Changed
 
+- The « Comptes » tab says when the data was last copied on this computer, by whom and where; an old copy, or none, is said as a
+  trouble (kit 0.115.1).
 - The kit is 0.114.0 (0.100.1 before): it asks before an app gives its data to another one.
 - The kit is 0.100.1 (0.79.2 before). An app opened by its icon just as an update ends keeps its server: before, it could no longer be
   opened, stopped or updated until the computer restarted.
