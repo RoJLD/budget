@@ -10,7 +10,7 @@ Node 24. The readers, the store and the API are tested without anything else fro
 
 ```bash
 npm install --no-save --no-package-lock vitest@5.1.2 hono@4.13.23
-npx vitest run tests/core.test.ts tests/db.test.ts tests/app.test.ts tests/banque.test.ts tests/setup.test.ts
+npx vitest run tests/core.test.ts tests/db.test.ts tests/app.test.ts tests/banque.test.ts tests/setup.test.ts tests/classement.test.ts
 ```
 
 ## Installing it
@@ -39,6 +39,13 @@ your data, erase `data/` and that folder. A new bank's CSV headings go in `src/c
 
 Started without the hub, the app asks GitHub for a new version when it starts, then once a day: it sends nothing of your data and
 takes nothing by itself. Its page says what is new, with a button, « Mettre à jour et relancer », on that computer. An optional bank connection, off by default, sends requests to a third party: `BANK-CONNECTION.md`.
+
+## The totals for Patrimoine
+
+When the variable `HUB_DATA` names a folder (a full path) shared by the owner's apps, Budget keeps
+`budget/shared/personal/budget/mois.json` up to date there: each month's income, expenses and balance, for Patrimoine. No
+label, no account, no category. The file stays on this computer, readable by its owner alone (`SPEC.md` §7). Without the
+variable nothing is written; the Mois screen says which. Set it for the whole computer, then start Budget again.
 
 ## Licence
 
