@@ -27,6 +27,12 @@
 
 ### Added
 
+- Categories and rules: « À valider » groups by merchant the lines no rule settled, with a guess; one choice settles them, and the
+  next ones too. « Lignes » shows each line's category and changes it; « Règles » holds the rules and the categories.
+- Transfers between two accounts are proposed as pairs, and leave the totals once confirmed.
+- « Mois »: income, expenses and balance of a month, by category.
+- The monthly totals are kept in a file for Patrimoine, when `HUB_DATA` names a common folder (`README.md`): no label, account or
+  category. The data file takes a new version at the first start; an older Budget then refuses to open it.
 - The page says that a new version is out, with what is new and « Mettre à jour et relancer », when the app is not linked to the hub.
 - Installation without the hub: `setup.mjs` takes the kit `kit.json` names, then `tools/app.mjs` opens, updates (with a
   copy of the data and a way back), links to the hub and unlinks, the data where it is.

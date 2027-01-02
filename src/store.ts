@@ -1,4 +1,5 @@
 // Budget's store: the accounts, the imports (previewed, confirmed whole, undone whole) and the lines.
+import { createClassement } from "./classement.ts";
 import { readCsv } from "./core/csv.ts";
 import { looksOfx, readOfx } from "./core/ofx.ts";
 import { keysOf, Refus, type Operation, type Rejet, type Releve } from "./core/statement.ts";
@@ -22,6 +23,8 @@ export interface Import {
   nouvelles: number;
   connues: number;
   ecartees: number;
+  /** Lines settled by hand: undoing the import loses those choices. */
+  main: number;
 }
 export interface Ligne {
   id: number;
@@ -31,6 +34,9 @@ export interface Ligne {
   libelle: string;
   montant: number;
   compartiment: string;
+  categorie: number | null;
+  virement: number;
+  origine: "regle" | "main" | null;
 }
 
 /** A file given for an account. `compteFichier` picks the account of an OFX file that holds several. */
@@ -65,6 +71,7 @@ export interface Apercu {
 const COMPARTIMENTS = ["perso", "business"];
 
 export function createStore(db: Db, now: () => Date = () => new Date()) {
+  const classement = createClassement(db, now);
   async function compte(id: number) {
     const found = await db.first<{ id: number; compartiment: string }>("SELECT id, compartiment FROM comptes WHERE id = ?", [id]);
     if (!found) throw new Refus("Ce compte n'existe pas.", 404);
@@ -109,6 +116,8 @@ export function createStore(db: Db, now: () => Date = () => new Date()) {
   const count = (statuts: readonly Statut[], s: Statut) => statuts.filter((x) => x === s).length;
 
   return {
+    ...classement,
+
     comptes: () =>
       db.all<Compte>("SELECT c.id, c.nom, c.devise, c.compartiment, COUNT(l.id) AS lignes FROM comptes c LEFT JOIN lignes l ON l.compte = c.id GROUP BY c.id ORDER BY c.nom"),
 
@@ -169,11 +178,12 @@ export function createStore(db: Db, now: () => Date = () => new Date()) {
           params: [f.compte, id, o.date, o.libelle, o.montant, cle, compartiment] as Value[],
         })),
       ]);
+      await classement.appliquer();
       return { id, nouvelles: garder.length, connues, ecartees };
     },
 
     imports: () =>
-      db.all<Import>("SELECT i.id, i.compte, c.nom AS compte_nom, i.fichier, i.format, i.importe_le, i.nouvelles, i.connues, i.ecartees FROM imports i JOIN comptes c ON c.id = i.compte ORDER BY i.importe_le DESC, i.rowid DESC LIMIT 50"),
+      db.all<Import>("SELECT i.id, i.compte, c.nom AS compte_nom, i.fichier, i.format, i.importe_le, i.nouvelles, i.connues, i.ecartees, (SELECT COUNT(*) FROM lignes l WHERE l.import = i.id AND l.origine = 'main') AS main FROM imports i JOIN comptes c ON c.id = i.compte ORDER BY i.importe_le DESC, i.rowid DESC LIMIT 50"),
 
     /** Removes an import and its lines. */
     async annuler(id: string): Promise<{ retirees: number }> {
@@ -206,7 +216,7 @@ export function createStore(db: Db, now: () => Date = () => new Date()) {
       const sums = await db.first<{ total: number; entrees: number | null; sorties: number | null }>(
         `SELECT COUNT(*) AS total, SUM(MAX(l.montant, 0)) AS entrees, SUM(MIN(l.montant, 0)) AS sorties ${from}`, params);
       return {
-        lignes: await db.all<Ligne>(`SELECT l.id, l.compte, c.nom AS compte_nom, l.date, l.libelle, l.montant, l.compartiment ${from} ORDER BY l.date DESC, l.id DESC LIMIT 500`, params),
+        lignes: await db.all<Ligne>(`SELECT l.id, l.compte, c.nom AS compte_nom, l.date, l.libelle, l.montant, l.compartiment, l.categorie, l.virement, l.origine ${from} ORDER BY l.date DESC, l.id DESC LIMIT 500`, params),
         total: sums?.total ?? 0,
         entrees: sums?.entrees ?? 0,
         sorties: sums?.sorties ?? 0,

@@ -34,7 +34,7 @@ const act = (button, status, fn) => {
 };
 
 // ---- The tabs: the address keeps the one shown.
-const TABS = ["lignes", "importer", "comptes"];
+const TABS = ["valider", "mois", "lignes", "importer", "regles", "comptes"];
 function montrer(tab, focus = false) {
   for (const t of TABS) {
     const on = t === tab;
@@ -60,7 +60,169 @@ const options = (select, list, first) => {
   if ([...select.options].some((o) => o.value === kept)) select.value = kept;
 };
 
+// ---- The choices: a category, or a transfer between the owner's accounts
+let categories = [];
+const VIREMENT = "virement";
+/** The options for a line's direction, its usual categories first: money in on an expense is a refund. */
+function choixPour(sens, first) {
+  const groupe = (genre, label) => h("optgroup", { label }, ...categories.filter((c) => c.sens === genre).map((c) => h("option", { value: String(c.id) }, c.nom)));
+  const depenses = groupe("depense", sens === "entree" ? "Remboursement de" : "Dépenses");
+  const revenus = groupe("revenu", sens === "sortie" ? "En moins de" : "Revenus");
+  return [h("option", { value: "" }, first), ...(sens === "entree" ? [revenus, depenses] : [depenses, revenus]), h("option", { value: VIREMENT }, "Virement entre mes comptes")];
+}
+const lireChoix = (value) => {
+  if (!value) throw new Error("Choisis d'abord une catégorie.");
+  return value === VIREMENT ? { virement: true } : { categorie: Number(value) };
+};
+const nomChoix = (l) => l.virement ? "Virement entre mes comptes" : categories.find((c) => c.id === l.categorie)?.nom ?? "À valider";
+
+// ---- À valider: what no rule settled
+async function valider() {
+  const r = await api("/api/a-valider");
+  $("tab-valider").textContent = r.lignes ? `À valider (${r.lignes})` : "À valider";
+  $("v-total").textContent = r.lignes ? `${pluriel(r.lignes, "ligne attend", "lignes attendent")} une catégorie.` : "Rien à valider.";
+  const table = (titre, colonnes, lignes) => lignes.length ? [h("h2", {}, titre), h("div", { className: "scroll" }, h("table", { className: "tbl" },
+    h("thead", {}, h("tr", {}, ...colonnes.map((c) => h("th", { scope: "col", className: c === "Montant" ? "montant" : "" }, c)))), h("tbody", {}, ...lignes)))] : [];
+  const reste = (n, total) => total > n ? [h("p", { className: "mute" }, `Les ${n} premiers sur ${total} ; les suivants viennent ensuite.`)] : [];
+
+  $("v-virements").replaceChildren(...table("Virements entre tes comptes ?", ["Date", "De", "Vers", "Montant", ""], r.virements.map(({ sortie, entree }) => {
+    const oui = h("button", { type: "button", className: "btn" }, "C'est un virement");
+    oui.setAttribute("aria-label", `C'est un virement : ${montant(entree.montant)} le ${jour(sortie.date)}`);
+    oui.addEventListener("click", () => act(oui, "v-etat", async () => {
+      await api("/api/virements", "POST", { sortie: sortie.id, entree: entree.id });
+      await classement();
+      return "Virement confirmé : il ne compte plus dans les totaux.";
+    }));
+    return h("tr", {}, h("td", {}, jour(sortie.date)), h("td", {}, `${sortie.compte_nom} · ${sortie.libelle}`), h("td", {}, `${entree.compte_nom} · ${entree.libelle}`), h("td", { className: "montant" }, montant(entree.montant)), h("td", {}, oui));
+  })), ...reste(r.virements.length, r.total_virements));
+
+  $("v-groupes").replaceChildren(...table("Par marchand", ["Libellé", "Lignes", "Montant", "Catégorie", ""], r.groupes.map((g, i) => {
+    const choix = h("select", { id: `v-${i}` }, ...choixPour(g.sens, "Choisir…"));
+    choix.setAttribute("aria-label", `Catégorie de ${g.marchand}`);
+    if (g.suggestion) choix.value = String(g.suggestion);
+    const regle = h("input", { type: "checkbox", id: `v-${i}-regle`, checked: g.regle_possible, disabled: !g.regle_possible });
+    const ok = h("button", { type: "button", className: "btn" }, "Valider");
+    ok.setAttribute("aria-label", `Valider ${g.marchand}`);
+    ok.addEventListener("click", () => act(ok, "v-etat", async () => {
+      const { changees } = await api("/api/a-valider", "POST", { marchand: g.marchand, sens: g.sens, regle: regle.checked, ...lireChoix(choix.value) });
+      await classement();
+      return `${pluriel(changees, "ligne classée", "lignes classées")}.`;
+    }));
+    return h("tr", {}, h("td", {}, g.exemple, h("div", { className: "mute" }, g.nombre > 1 ? `du ${jour(g.du)} au ${jour(g.au)}` : jour(g.du))), h("td", {}, String(g.nombre)), h("td", { className: "montant" }, montant(g.total)),
+      h("td", {}, choix, h("div", {}, regle, " ", h("label", { htmlFor: regle.id }, g.regle_possible ? `Toujours pour « ${g.marchand} »` : "Libellé trop vague pour une règle"))), h("td", {}, ok));
+  })), ...reste(r.groupes.length, r.total_groupes));
+}
+
+// ---- The month
+const PARTAGE = {
+  "a-jour": "Patrimoine peut lire le total de chaque mois (entrées, dépenses, solde), sans libellé, ni compte, ni catégorie.",
+  vide: "Rien à transmettre à Patrimoine pour l'instant.",
+  "sans-dossier": "Totaux non transmis à Patrimoine : aucun dossier commun aux apps n'est réglé sur cet ordinateur. Le guide d'installation de Budget dit comment faire.",
+  echec: "Totaux non transmis à Patrimoine : le dossier commun ne répond pas ou refuse le fichier.",
+};
+async function mois() {
+  const r = await api(`/api/mois?${new window.URLSearchParams({ mois: $("m-mois").value })}`);
+  options($("m-mois"), [...new Set(r.totaux.map((t) => t.mois))].map((m) => [m, nomMois(m)]));
+  $("m-partage").textContent = PARTAGE[r.partage];
+  const ici = r.totaux.filter((t) => t.mois === r.mois);
+  if (!ici.length && r.totaux.length) { // the month shown has lost its lines
+    $("m-mois").selectedIndex = 0;
+    return mois();
+  }
+  $("m-etat").textContent = ici.length ? "" : "Aucune ligne : importe un premier relevé.";
+  $("m-detail").replaceChildren(...ici.flatMap((t) => {
+    const lignes = r.categories.filter((c) => c.compartiment === t.compartiment);
+    const etat = t.complet ? "Mois complet."
+      : t.a_classer ? `Provisoire : ${pluriel(t.a_classer, "ligne reste", "lignes restent")} à valider.`
+        : "Provisoire : le mois n'est pas fini, ou un relevé s'arrête avant sa fin.";
+    return [h("h2", {}, t.compartiment === "business" ? "Professionnel" : "Perso"),
+      h("p", {}, `Entrées ${montant(t.entrees)} · dépenses ${montant(t.sorties)} · solde ${montant(t.entrees - t.sorties)}`),
+      h("p", { className: "mute" }, `${etat} ${Math.floor((100 * t.par_regle) / t.lignes)} % des lignes classées par une règle.`),
+      ...(lignes.length ? [h("div", { className: "scroll" }, h("table", { className: "tbl" },
+        h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "Catégorie"), h("th", { scope: "col" }, "Lignes"), h("th", { scope: "col", className: "montant" }, "Montant"))),
+        h("tbody", {}, ...lignes.map((c) => h("tr", {}, h("td", {}, c.nom ?? (c.sens === "revenu" ? "Entrées à valider" : "Sorties à valider")), h("td", {}, String(c.lignes)), h("td", { className: "montant" }, montant(c.total)))))))] : [])];
+  }));
+}
+$("m-mois").addEventListener("change", () => mois().catch((e) => { $("m-etat").textContent = e.message; }));
+
+// ---- The rules and the categories
+async function regles() {
+  const { regles: list } = await api("/api/regles");
+  $("r-choix").replaceChildren(...choixPour("", "Choisir…"));
+  const POUR = { entree: " (entrées)", sortie: " (sorties)" };
+  $("r-liste").replaceChildren(list.length ? h("ol", { className: "simple" }, ...list.map((r) => {
+    const retirer = h("button", { type: "button", className: "btn" }, "Retirer");
+    retirer.setAttribute("aria-label", `Retirer la règle ${r.texte}`);
+    retirer.addEventListener("click", () => act(retirer, "r-etat", async () => {
+      const { changees } = await api(`/api/regles/${r.id}`, "DELETE");
+      await classement();
+      return `Règle retirée, ${pluriel(changees, "ligne changée", "lignes changées")}.`;
+    }));
+    return h("li", {}, `« ${r.texte} »${POUR[r.sens] ?? ""} : ${nomChoix(r)} `, retirer);
+  })) : h("p", { className: "mute" }, "Aucune règle."));
+  $("k-liste").replaceChildren(h("ul", { className: "simple" }, ...categories.map((c) => {
+    const retirer = h("button", { type: "button", className: "btn" }, "Retirer");
+    retirer.setAttribute("aria-label", `Retirer la catégorie ${c.nom}`);
+    retirer.addEventListener("click", () => act(retirer, "k-etat", async () => {
+      await api(`/api/categories/${c.id}`, "DELETE");
+      await classement();
+      return `« ${c.nom} » retirée.`;
+    }));
+    return h("li", {}, `${c.nom} (${c.sens === "revenu" ? "revenu" : "dépense"}, ${pluriel(c.lignes, "ligne", "lignes")}) `, ...(c.lignes ? [] : [retirer]));
+  })));
+}
+const regleSaisie = () => ({ texte: $("r-texte").value, ...($("r-sens").value ? { sens: $("r-sens").value } : {}), ...lireChoix($("r-choix").value) });
+$("r-essai").addEventListener("click", () => act($("r-essai"), "r-etat", async () => {
+  const { changees } = await api("/api/regles", "POST", { ...regleSaisie(), essai: true });
+  return `Cette règle changerait ${pluriel(changees, "ligne", "lignes")}. Rien n'est encore écrit.`;
+}));
+$("r-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  act($("r-ajouter"), "r-etat", async () => {
+    const { changees } = await api("/api/regles", "POST", regleSaisie());
+    $("r-form").reset();
+    await classement();
+    return `Règle ajoutée, ${pluriel(changees, "ligne classée", "lignes classées")}.`;
+  });
+});
+$("k-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  act($("k-ajouter"), "k-etat", async () => {
+    const nom = $("k-nom").value.trim();
+    await api("/api/categories", "POST", { nom, sens: $("k-sens").value });
+    $("k-nom").value = "";
+    await classement();
+    return `« ${nom} » ajoutée.`;
+  });
+});
+/** Everything a choice changes, read again. */
+async function classement() {
+  categories = (await api("/api/categories")).categories;
+  await Promise.all([valider(), mois(), regles(), lignes()]);
+}
+
 // ---- The lines
+/** The category of a line; pressed, it becomes the choice. */
+function caseCategorie(l) {
+  const cell = h("td", {});
+  const bouton = h("button", { type: "button", className: "btn" }, nomChoix(l));
+  bouton.setAttribute("aria-label", `Catégorie de ${l.libelle} : ${nomChoix(l)}. Changer`);
+  bouton.addEventListener("click", () => {
+    const choix = h("select", {}, ...choixPour(l.montant > 0 ? "entree" : "sortie", "Laisser les règles décider"));
+    choix.setAttribute("aria-label", `Catégorie de ${l.libelle}`);
+    choix.value = l.virement ? VIREMENT : String(l.categorie ?? "");
+    const ok = h("button", { type: "button", className: "btn" }, "Garder");
+    ok.addEventListener("click", () => act(ok, "l-etat", async () => {
+      await api(`/api/lignes/${l.id}`, "POST", choix.value ? lireChoix(choix.value) : {});
+      await classement();
+      return "Ligne classée.";
+    }));
+    cell.replaceChildren(h("div", { className: "actions" }, choix, ok));
+    choix.focus();
+  });
+  cell.append(bouton);
+  return cell;
+}
 let demande = 0;
 async function lignes() {
   const mine = ++demande;
@@ -71,11 +233,11 @@ async function lignes() {
     if (mine !== demande) return; // a later question has been asked
     options($("f-mois"), r.mois.map((m) => [m, nomMois(m)]), "Tous");
     $("l-total").textContent = r.total
-      ? `${pluriel(r.total, "ligne", "lignes")} · entrées ${montant(r.entrees)} · sorties ${montant(r.sorties)}${r.total > r.lignes.length ? ` · les ${r.lignes.length} plus récentes affichées` : ""}`
+      ? `${pluriel(r.total, "ligne", "lignes")} · entrées ${montant(r.entrees)} · sorties ${montant(r.sorties)}, virements compris${r.total > r.lignes.length ? ` · les ${r.lignes.length} plus récentes affichées` : ""}`
       : query.size ? "Aucune ligne pour ce filtre." : "Aucune ligne : importe un premier relevé.";
     $("l-table").hidden = !r.total;
     $("l-table").tBodies[0].replaceChildren(...r.lignes.map((l) =>
-      h("tr", {}, h("td", {}, jour(l.date)), h("td", {}, l.libelle), h("td", {}, l.compte_nom), h("td", { className: "montant" }, montant(l.montant)))));
+      h("tr", {}, h("td", {}, jour(l.date)), h("td", {}, l.libelle), h("td", {}, l.compte_nom), caseCategorie(l), h("td", { className: "montant" }, montant(l.montant)))));
   } catch (e) {
     if (mine === demande) $("l-total").textContent = e.message;
   }
@@ -207,7 +369,7 @@ async function imports() {
       const annuler = h("button", { type: "button", className: "btn" }, "Annuler cet import");
       annuler.setAttribute("aria-label", `Annuler l'import ${i.fichier}`);
       annuler.addEventListener("click", () => {
-        if (!window.confirm(`Retirer les ${pluriel(i.nouvelles, "ligne", "lignes")} de « ${i.fichier} » ?`)) return;
+        if (!window.confirm(`Retirer les ${pluriel(i.nouvelles, "ligne", "lignes")} de « ${i.fichier} » ?${i.main ? ` ${pluriel(i.main, "choix fait", "choix faits")} à la main ${i.main > 1 ? "seront perdus" : "sera perdu"}.` : ""}`)) return;
         act(annuler, "i-annule", async () => {
           const { retirees } = await api(`/api/imports/${i.id}`, "DELETE");
           oublierApercu();
@@ -291,7 +453,7 @@ $("b-retour").addEventListener("submit", (e) => {
   });
 });
 
-const tout = async () => { await comptes(); await Promise.all([imports(), lignes(), banque()]); };
+const tout = async () => { await comptes(); await Promise.all([imports(), classement(), banque()]); };
 montrer(TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "lignes");
 tout().catch((e) => { $("l-total").textContent = e.message; });
 

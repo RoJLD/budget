@@ -14,9 +14,10 @@ Where the everyday money goes each month, without tedious typing. Status: propos
 
 | Screen | What it does |
 |---|---|
-| À valider | lines no rule settled, the most frequent merchant first; one choice settles the line and offers a rule |
-| Mois | spent against budget by category; an overrun is said in words, not by colour alone |
-| Lignes | every line, filtered by month, account and label |
+| À valider | the pairs that look like a transfer, then the lines no rule settled, the most frequent merchant first; one choice settles a merchant's lines and offers a rule |
+| Mois | income, expenses and balance by compartment, then by category. Planned: spent against budget, an overrun said in words, not by colour alone |
+| Lignes | every line, filtered by month, account and label; its category, changed by hand |
+| Règles | the rules in their order, a new one tried before it is written; the categories |
 | Importer | a statement is previewed, then confirmed; each past import can be undone whole |
 | Comptes | the accounts and their compartment (personal or professional) |
 
@@ -38,11 +39,17 @@ An account is a name; no IBAN, no login and no bank access. The schema and its v
 - A payment service's statement repeats purchases the bank already shows. Matching the two so they count once is
   planned; until then, import only the bank's side.
 
-## 5. Categorising (planned)
+## 5. Categorising
 
 - Rules run in order and the first match wins. A choice made by hand is never overwritten by a rule.
-- A transfer between the user's own accounts is proposed as a pair and leaves the totals once confirmed.
+- A rule is a text, found from the start of a word without case, accents or punctuation, for money in, out or both. One made
+  of the bank's own words alone (« virement », « carte ») is refused.
+- A merchant is read in the label: what follows the bank's words, up to the first number. A category guessed from
+  everyday words is shown for it, never applied by itself. Nothing is asked outside the app.
+- A transfer between the user's own accounts is proposed as a pair (the same amount, two accounts, three days apart at
+  most) and leaves the totals once confirmed. One whose other side is not in Budget is marked on its own line.
 - A refund reduces the category it refunds.
+- Undoing an import says how many choices made by hand go with it.
 
 ## 6. Privacy
 
@@ -50,11 +57,29 @@ An account is a name; no IBAN, no login and no bank access. The schema and its v
 - Logs never hold a label or an amount. An IBAN found in a label is cut to its last four characters before storage.
 - The `data/` folder is ignored by git. Tests and fixtures hold invented data only.
 
-## 7. Slices
+## 7. The totals told to Patrimoine
+
+`<HUB_DATA>/budget/shared/personal/budget/mois.json`, the kit's feed format 1: `v`, `topic` (`budget/mois`), `owner`
+(`budget`), `usage` (`personal`), `written_at` (UTC), `records`. One record per month and compartment:
+
+| Key | What |
+|---|---|
+| `month`, `compartment` | `2026-11`, `perso` or `business` |
+| `currency` | always `EUR`: every amount is already in euros |
+| `income`, `expenses`, `net` | the month without the confirmed transfers; `expenses` is positive, refunds taken off (negative if they exceed it); `net` is income less expenses |
+| `complete` | `true` when the month is over, all its lines are settled, and each account it has lines of has a later one |
+
+- A reader leaves a month with `complete: false` out of its averages: it will change. Until a line is settled, its sign
+  says whether it is income or an expense. `complete` cannot see a gap between two statements, nor an account never imported.
+- An account's last month stays incomplete until a later line comes.
+- The records are all there is: a month not there has no line. The file is first written once there is one, then replaced
+  whole at each change; one of a higher `v` is never overwritten.
+
+## 8. Slices
 
 | # | Slice | State |
 |---|---|---|
 | 1 | Accounts, OFX and CSV import with preview and undo, the list of lines | built |
-| 2 | Categories, rules, À valider, transfers, refunds, payment service matching | planned |
-| 3 | Monthly budgets, the Mois screen, split lines | planned |
-| 4 | Monthly totals sent to the owner's other apps, backup and restore | planned |
+| 2 | Categories, rules, À valider, transfers, refunds, the month's totals and their file for Patrimoine | built |
+| 3 | Payment service matching, monthly budgets by category, split lines | planned |
+| 4 | Backup and restore | planned |

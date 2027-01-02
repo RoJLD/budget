@@ -68,6 +68,29 @@ const STEPS = [
     compte INTEGER REFERENCES comptes (id) ON DELETE SET NULL,
     PRIMARY KEY (liaison, uid)
   );`,
+  // The categories and the rules. A line's `origine` says what settled it: `regle`, `main` (by hand), or nothing yet.
+  `CREATE TABLE categories (
+    id INTEGER PRIMARY KEY,
+    nom TEXT NOT NULL UNIQUE,
+    sens TEXT NOT NULL CHECK (sens IN ('depense', 'revenu'))
+  );
+  INSERT INTO categories (nom, sens) VALUES
+    ('Logement', 'depense'), ('Courses', 'depense'), ('Restaurants et cafés', 'depense'), ('Transports', 'depense'),
+    ('Abonnements et télécoms', 'depense'), ('Assurances', 'depense'), ('Santé', 'depense'), ('Impôts et taxes', 'depense'),
+    ('Loisirs', 'depense'), ('Achats divers', 'depense'), ('Frais bancaires', 'depense'), ('Autres dépenses', 'depense'),
+    ('Salaire', 'revenu'), ('Aides et allocations', 'revenu'), ('Autres revenus', 'revenu');
+  CREATE TABLE regles (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    texte TEXT NOT NULL,
+    sens TEXT CHECK (sens IN ('entree', 'sortie')),
+    categorie INTEGER REFERENCES categories (id),
+    virement INTEGER NOT NULL DEFAULT 0,
+    cree_le TEXT NOT NULL,
+    CHECK (virement = (categorie IS NULL))
+  );
+  ALTER TABLE lignes ADD COLUMN categorie INTEGER REFERENCES categories (id);
+  ALTER TABLE lignes ADD COLUMN virement INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE lignes ADD COLUMN origine TEXT CHECK (origine IN ('regle', 'main'));`,
 ];
 
 /** `data/budget.db` in the app's folder, found from the sources or from the built server, or, for the tests alone, the file

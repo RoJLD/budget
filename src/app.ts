@@ -1,12 +1,15 @@
 // Budget's routes, on any host: its API under /api/. The hub's health check reads GET /api/health. Every other answer
-// holds personal data: `no-store`, so the page keeps none of it on the device (SPEC.md §7).
+// holds personal data: `no-store`, so the page keeps none of it on the device (SPEC.md §6).
 import { dirname } from "node:path";
 import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
+import type { Choix } from "./classement.ts";
+import type { Sens } from "./core/classer.ts";
 import { Refus } from "./core/statement.ts";
 import { dataFile, openDb } from "./db.ts";
 import type { EnableBanking } from "./enablebanking.ts";
 import { createLiaisons, type Liaisons } from "./liaisons.ts";
+import { dossierCommun, partager } from "./partage.ts";
 import { loadBanque } from "./setting.ts";
 import { createStore, type Fichier, type Store } from "./store.ts";
 
@@ -27,6 +30,15 @@ const id = (value: unknown): number => {
   return n;
 };
 
+function sens(value: unknown): Sens {
+  if (value !== "entree" && value !== "sortie") throw new Refus("Sens illisible.", 400);
+  return value;
+}
+const choix = (b: Record<string, unknown>): Choix => ({
+  categorie: b.categorie === undefined || b.categorie === null ? null : id(b.categorie),
+  virement: b.virement === true,
+});
+
 function fichier(b: Record<string, unknown>): Fichier {
   if (typeof b.contenu !== "string" || !/^[A-Za-z0-9+/]+={0,2}$/.test(b.contenu)) throw new Refus("Le fichier est vide ou illisible.", 400);
   const octets = new Uint8Array(Buffer.from(b.contenu, "base64"));
@@ -38,11 +50,12 @@ function fichier(b: Record<string, unknown>): Fichier {
 /**
  * The routes on the store given, else on the app's own file, opened at the first request that needs it. `banque` is the
  * optional bank connection, by default the one set up beside the app's own file: without it, its routes say so and
- * nothing else changes.
+ * nothing else changes. `commun` is the folder shared with the owner's other apps: the store given is a trial's, and tells none.
  */
 export function createApp(
   given?: Store,
   banque: { api: EnableBanking | null; liaisons?: Liaisons } = { api: given ? null : loadBanque(dirname(dataFile())) },
+  commun: string | null = given ? null : dossierCommun(),
 ): Hono {
   let opened = given;
   let linked = banque.liaisons;
@@ -54,11 +67,14 @@ export function createApp(
     if (!api) throw new Refus("La connexion aux banques n'est pas réglée : importe un fichier.", 404);
     return (linked = createLiaisons(openDb(dataFile()), store(), api));
   };
+  const dire = async () => partager(commun, commun === null ? [] : await store().totaux());
   const app = new Hono();
   app.get("/api/health", (c) => c.json({ ok: true, app: "budget" }));
 
   app.use("/api/*", async (c, next) => {
     await next();
+    // A write that is done stays done when the other apps cannot be told: the Mois screen says so.
+    if (commun !== null && c.req.method !== "GET" && c.res.ok) await dire().catch(() => undefined);
     if (!c.res.headers.has("Cache-Control")) c.header("Cache-Control", "no-store");
   });
   const limit = bodyLimit({ maxSize: Math.ceil((MAX_OCTETS * 4) / 3) + 4096, onError: (c) => c.json({ error: "Ce fichier est trop gros (8 Mo au plus)." }, 413) });
@@ -104,6 +120,44 @@ export function createApp(
     return c.json(await liaisons().importer(String(b.jeton ?? ""), { sansRefusees: b.sans_refusees === true, avecProbables: b.avec_probables === true }), 201);
   });
   app.delete("/api/banque/:id", async (c) => c.json(await liaisons().retirer(c.req.param("id"))));
+
+  app.get("/api/categories", async (c) => c.json({ categories: await store().categories() }));
+  app.post("/api/categories", limit, async (c) => {
+    const b = await body(c);
+    return c.json(await store().ajouterCategorie(String(b.nom ?? ""), String(b.sens ?? "")), 201);
+  });
+  app.delete("/api/categories/:id", async (c) => {
+    await store().supprimerCategorie(id(c.req.param("id")));
+    return c.json({ ok: true });
+  });
+  app.get("/api/regles", async (c) => c.json({ regles: await store().regles() }));
+  app.post("/api/regles", limit, async (c) => {
+    const b = await body(c);
+    return c.json(await store().ajouterRegle(String(b.texte ?? ""), b.sens ? sens(b.sens) : null, choix(b), b.essai === true), b.essai === true ? 200 : 201);
+  });
+  app.delete("/api/regles/:id", async (c) => c.json(await store().supprimerRegle(id(c.req.param("id")))));
+
+  app.get("/api/a-valider", async (c) => c.json(await store().aValider()));
+  app.post("/api/a-valider", limit, async (c) => {
+    const b = await body(c);
+    return c.json(await store().valider(String(b.marchand ?? ""), sens(b.sens), choix(b), b.regle === true));
+  });
+  app.post("/api/virements", limit, async (c) => {
+    const b = await body(c);
+    await store().confirmerVirement(id(b.sortie), id(b.entree));
+    return c.json({ ok: true });
+  });
+  app.post("/api/lignes/:id", limit, async (c) => {
+    await store().classer(id(c.req.param("id")), choix(await body(c)));
+    return c.json({ ok: true });
+  });
+
+  /** The months' totals and one month by category; asking tells the other apps too, as a month ends without a write. */
+  app.get("/api/mois", async (c) => {
+    const totaux = await store().totaux();
+    const mois = c.req.query("mois") || totaux[0]?.mois;
+    return c.json({ totaux, mois: mois ?? null, categories: mois ? await store().detail(mois) : [], partage: partager(commun, totaux) });
+  });
 
   app.get("/api/lignes", async (c) => {
     const { mois, compte, texte } = c.req.query();
