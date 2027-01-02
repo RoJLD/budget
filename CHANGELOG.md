@@ -30,6 +30,10 @@
 
 ### Added
 
+- « Prévision »: the balance of the next twelve months, from the averages of the statements, in a spreadsheet with Excel's functions, in
+  French. The forecast is kept on this computer, and can be downloaded as an Excel file. The data file takes a new version at the
+  first start; an older Budget then refuses to open it. The spreadsheet runs in a closed frame,
+  without access to the rest of Budget nor to the internet. Until the kit allows that frame, the tab says that it is blocked.
 - Categories and rules: « À valider » groups by merchant the lines no rule settled, with a guess; one choice settles them, and the
   next ones too. « Lignes » shows each line's category and changes it; « Règles » holds the rules and the categories.
 - Transfers between two accounts are proposed as pairs, and leave the totals once confirmed.

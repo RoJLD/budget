@@ -165,6 +165,17 @@ export function createRoutes(
     return c.json({ totaux, mois: mois ?? null, categories: mois ? await store().detail(mois) : [], partage: partager(commun(), totaux) });
   });
 
+  app.get("/api/prevision", async (c) => c.json(await store().prevision()));
+  app.post("/api/prevision", limit, async (c) => {
+    const b = await body(c);
+    if (typeof b.revision !== "number" || !Number.isSafeInteger(b.revision) || b.revision < 0) throw new Refus("Révision illisible.", 400);
+    return c.json(await store().garderPrevision(String(b.classeur ?? ""), b.revision));
+  });
+  app.delete("/api/prevision", async (c) => {
+    await store().oublierPrevision();
+    return c.json({ ok: true });
+  });
+
   app.get("/api/lignes", async (c) => {
     const { mois, compte, texte } = c.req.query();
     return c.json(await store().lignes({ ...(mois ? { mois } : {}), ...(compte ? { compte: id(compte) } : {}), ...(texte ? { texte } : {}) }));

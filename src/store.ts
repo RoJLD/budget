@@ -5,6 +5,7 @@ import { looksOfx, readOfx } from "./core/ofx.ts";
 import { keysOf, Refus, type Operation, type Rejet, type Releve } from "./core/statement.ts";
 import { decode } from "./core/text.ts";
 import type { Db, Value } from "./db.ts";
+import { createPrevision } from "./prevision.ts";
 
 export interface Compte {
   id: number;
@@ -117,6 +118,7 @@ export function createStore(db: Db, now: () => Date = () => new Date()) {
 
   return {
     ...classement,
+    ...createPrevision(db, classement, now),
 
     comptes: () =>
       db.all<Compte>("SELECT c.id, c.nom, c.devise, c.compartiment, COUNT(l.id) AS lignes FROM comptes c LEFT JOIN lignes l ON l.compte = c.id GROUP BY c.id ORDER BY c.nom"),

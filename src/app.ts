@@ -8,6 +8,9 @@ import { createRoutes } from "./routes.ts";
 /** Where the totals go: nowhere without a yes, nor for the trial file BUDGET_FILE names (tests/pages.test.ts). */
 const commun = () => (process.env["BUDGET_FILE"] ? null : linkedRoot(ECHANGE));
 
+/** The spreadsheet's page, which the kit (0.117.0) serves without an origin and with a policy of its own: SPEC.md §9. */
+export const closedFrames = ["/tableur/index.html"];
+
 export function createApp(): Hono {
   const app = createRoutes(undefined, undefined, commun);
   // An answer is a write like the others: after a yes, the totals are told at once.

@@ -15,16 +15,17 @@ function h(name, props = {}, ...children) {
 }
 
 class ApiError extends Error {
-  constructor(message, data) {
+  constructor(message, data, statut = 0) {
     super(message);
     this.data = data;
+    this.statut = statut;
   }
 }
 async function api(path, method = "GET", body) {
   const res = await fetch(path, { method, ...(body ? { headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : {}) })
     .catch(() => { throw new ApiError("Le serveur de Budget ne répond pas.", {}); });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new ApiError(data.error || `Le serveur a répondu ${res.status}.`, data);
+  if (!res.ok) throw new ApiError(data.error || `Le serveur a répondu ${res.status}.`, data, res.status);
   return data;
 }
 /** A button's action, by the kit's convention: busy until the answer, the outcome written in the status line. */
@@ -34,7 +35,7 @@ const act = (button, status, fn) => {
 };
 
 // ---- The tabs: the address keeps the one shown.
-const TABS = ["valider", "mois", "lignes", "importer", "regles", "comptes"];
+const TABS = ["valider", "mois", "prevision", "lignes", "importer", "regles", "comptes"];
 function montrer(tab, focus = false) {
   for (const t of TABS) {
     const on = t === tab;
@@ -45,7 +46,11 @@ function montrer(tab, focus = false) {
     if (on && focus) button.focus();
   }
   window.history.replaceState(null, "", `#${tab}`);
+  if (tab === "prevision") prevision();
 }
+/** The forecast and its spreadsheet (4 MB) are read when the tab first opens; each opening takes the averages of the moment. */
+const prevision = () => import("/prevision.js").then((p) => p.ouvrir({ api, act, nomMois }))
+  .catch((e) => { $("p-phrase").textContent = "La prévision n'a pas pu s'ouvrir"; $("p-detail").textContent = e.message; });
 for (const [i, t] of TABS.entries()) {
   $(`tab-${t}`).addEventListener("click", () => montrer(t));
   $(`tab-${t}`).addEventListener("keydown", (e) => {
