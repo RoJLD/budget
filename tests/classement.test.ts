@@ -201,6 +201,15 @@ describe("the totals told to the other apps", () => {
     expect(partager(dir, [mois])).toBe("echec");
     expect(readFileSync(fichier(), "utf8")).toBe('{"v":2}');
   });
+  it("are not written again when the exchange is cut while they are read", async () => {
+    const { store } = await rempli();
+    let oui = true;
+    const coupe = { ...store, totaux: async () => { const t = await store.totaux(); oui = false; return t; } };
+    const app = createRoutes(coupe, { api: null }, () => (oui ? dir : null));
+    const res = await app.request("/api/categories", { method: "POST", headers: { "content-type": "application/json" }, body: '{"nom":"Exemple","sens":"depense"}' });
+    expect(res.status).toBe(201);
+    expect(existsSync(fichier())).toBe(false);
+  });
   it("follow each write of the API, without a label, an account or a category", async () => {
     const { store, cat } = await rempli();
     let oui = false;

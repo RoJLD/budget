@@ -69,8 +69,10 @@ export function createRoutes(
     return (linked = createLiaisons(openDb(dataFile()), store(), api));
   };
   const dire = async () => {
-    const racine = commun();
-    if (racine !== null) partager(racine, await store().totaux());
+    if (commun() === null) return;
+    const totaux = await store().totaux();
+    // Asked again: the owner may have cut the exchange meanwhile, and the file just erased must not come back.
+    partager(commun(), totaux);
   };
   const app = new Hono();
   app.get("/api/health", (c) => c.json({ ok: true, app: "budget" }));
