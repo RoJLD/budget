@@ -16,7 +16,7 @@ try {
   writeFileSync(join(work, "package.json"), JSON.stringify({ private: true, type: "module", dependencies: PACKAGES }));
   execFileSync(process.platform === "win32" ? "npm.cmd" : "npm", ["install", "--ignore-scripts", "--no-audit", "--no-fund", "--silent"], { cwd: work, stdio: "inherit", shell: process.platform === "win32" });
   copyFileSync(join(here, "entry.js"), join(work, "entry.js"));
-  execFileSync(process.execPath, [at("esbuild", "bin", "esbuild"), "entry.js", "--bundle", "--format=esm", "--minify", "--legal-comments=none",
+  execFileSync(process.execPath, [at("esbuild", "bin", "esbuild"), "entry.js", "--bundle", "--format=iife", "--global-name=IronCalcGrid", "--minify", "--legal-comments=none", "--footer:js=globalThis.IronCalcGrid=IronCalcGrid;",
     `--outfile=${join(out, "ironcalc.js")}`, "--alias:@ironcalc/wasm=@ironcalc/wasm-xlsx", '--define:process.env.NODE_ENV="production"',
     "--banner:js=/* eslint-disable -- made by scripts/ironcalc/build.mjs, licences in LICENCES.txt */"], { cwd: work, stdio: "inherit" });
   copyFileSync(at("@ironcalc", "wasm-xlsx", "wasm_bg.wasm"), join(out, "engine.wasm"));

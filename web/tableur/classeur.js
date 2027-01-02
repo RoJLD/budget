@@ -1,9 +1,8 @@
 // The forecast's workbook: made from the averages, brought up to date, and read. All the sums are its formulas; the page
-// only reads them. It takes the engine's Model and no browser, so the tests run it as it is.
-export const PREVISION = 0, HYPOTHESES = 1, LECTURE = 2;
-export const REGLAGES = ["depart", "reserve", "revenus", "prix"];
-/** The cases: what the incomes and the prices do, in %. */
-export const CAS = { prudent: { revenus: -5, prix: 5 }, normal: { revenus: 0, prix: 2 }, favorable: { revenus: 3, prix: 1 } };
+// only reads them. It takes the engine's Model and no browser, so the tests run it as it is. A plain script, not a module: the
+// closed frame that loads it (index.html) has no origin, and a browser refuses it modules.
+(() => {
+const PREVISION = 0, HYPOTHESES = 1, LECTURE = 2;
 const MOIS = 12, TOTAL = MOIS + 2, TETE = 6, FIN = 200;
 /** What a rise of the prices leaves as it is until its contract changes; the user says otherwise in the sheet. */
 const FIXES = ["Logement", "Abonnements et télécoms", "Assurances", "Impôts et taxes", "Frais bancaires"];
@@ -43,7 +42,7 @@ function somme(m, ligne, de, a) {
 }
 
 /** A new workbook. `moyennes`: one per category, in cents, an expense positive. `debut`: its first month, AAAA-MM. */
-export function nouveau(Model, { moyennes, debut, etroit = false }) {
+function nouveau(Model, { moyennes, debut, etroit = false }) {
   const m = new Model("Prévision", "fr", "Europe/Paris", "fr");
   m.pauseEvaluation();
   m.renameSheet(PREVISION, "Prévision");
@@ -106,8 +105,8 @@ export function nouveau(Model, { moyennes, debut, etroit = false }) {
 }
 
 /** The workbook as an .xlsx file: an open format, which another version of the engine, or Excel, reads as well. */
-export const enregistrer = (m) => m.toXlsx();
-export function rouvrir(Model, octets) {
+const enregistrer = (m) => m.toXlsx();
+function rouvrir(Model, octets) {
   const m = Model.fromXlsx(octets, "Prévision", "fr", "Europe/Paris", "fr");
   m.evaluate();
   return m;
@@ -117,7 +116,7 @@ export function rouvrir(Model, octets) {
  * The statements' averages written again in a workbook kept from before; « Ta valeur » is never touched. A category it does not have
  * gets its row in both sheets. Gives the names it could not place, where the user took away the rows it goes by.
  */
-export function actualiser(m, moyennes) {
+function actualiser(m, moyennes) {
   const connues = new Map(moyennes.map((x) => [x.nom, x]));
   let libre = 0;
   for (let l = TETE + 1; l <= FIN; l++) {
@@ -153,7 +152,7 @@ const nombre = (m, l, c) => {
 /** AAAA-MM of a spreadsheet's date, counted in days from 1899-12-30. */
 const moisDe = (jours) => (jours > 0 ? new Date(Date.UTC(1899, 11, 30) + Math.floor(jours) * 864e5).toISOString().slice(0, 7) : "");
 /** What the page shows, in euros and in %, or null when a formula is in error. */
-export function lire(m) {
+function lire(m) {
   const soldes = Array.from({ length: MOIS }, (_, i) => nombre(m, 1, i + 1));
   const [depart, reserve, revenus, prix, premier] = [1, 2, 3, 4, 5].map((c) => nombre(m, 3, c));
   const lu = { soldes, reste: nombre(m, 2, 1) / MOIS, depart, reserve, revenus: arrondi(revenus * 100), prix: arrondi(prix * 100), debut: moisDe(premier), departEcrit: nombre(m, 4, 1) === 1 };
@@ -162,7 +161,7 @@ export function lire(m) {
 const arrondi = (n) => Math.round(n * 100) / 100;
 
 /** Writes an assumption where the workbook now has it: a row inserted above moved it. */
-export function regler(m, nom, valeur) {
+function regler(m, nom, valeur) {
   const colonne = { depart: 1, reserve: 2, revenus: 3, prix: 4, debut: 5 }[nom];
   const [, c, l] = /!\$?([A-Z])\$?(\d+)$/.exec(m.getCellContent(LECTURE, 3, colonne)) ?? [];
   if (!l) return false;
@@ -170,3 +169,6 @@ export function regler(m, nom, valeur) {
   ecrire(m, HYPOTHESES, Number(l), c.charCodeAt(0) - 64, v);
   return true;
 }
+
+globalThis.Classeur = { PREVISION, HYPOTHESES, nouveau, enregistrer, rouvrir, actualiser, lire, regler };
+})();

@@ -6,9 +6,13 @@ import { createRoutes } from "../src/routes.ts";
 import type { Moyenne } from "../src/prevision.ts";
 import { bytes, memoryStore } from "./helpers.ts";
 
-/** The page's files are plain JavaScript: imported by address, their types are not asked for. */
-const page = (fichier: string) => import(new URL(`../web/${fichier}`, import.meta.url).href);
-const classeur = await page("classeur.js");
+/** The frame's files are plain scripts, which leave one global each. */
+const charger = async (fichier: string, nom: string) => {
+  await import(new URL(`../web/${fichier}`, import.meta.url).href);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- plain JavaScript, without types
+  return (globalThis as Record<string, any>)[nom];
+};
+const classeur = await charger("tableur/classeur.js", "Classeur");
 
 const csv = (...lignes: [string, string, string][]) => bytes(`Date;Libellé;Montant\n${lignes.map((l) => l.join(";")).join("\n")}\n`);
 /** Two complete months, and December begun: the pay, the groceries less a refund, one transfer. */
@@ -71,7 +75,7 @@ describe("the workbook's sums", () => {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the engine has no types here
   let Model: any;
   beforeAll(async () => {
-    const moteur = await page("ironcalc/ironcalc.js");
+    const moteur = await charger("ironcalc/ironcalc.js", "IronCalcGrid");
     await moteur.start(readFileSync(new URL("../web/ironcalc/engine.wasm", import.meta.url)));
     Model = moteur.Model;
   });

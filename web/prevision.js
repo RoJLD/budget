@@ -1,16 +1,22 @@
 // The « Prévision » screen: a sentence, three figures and a chart, read in the workbook shown below them. The workbook holds
 // every sum (classeur.js); it is kept by Budget's server, on this computer, a second after each change.
-import { actualiser, CAS, enregistrer, lire, nouveau, regler, REGLAGES, rouvrir } from "/classeur.js";
-
+//
+// The spreadsheet's code is not ours: it runs in a closed frame (tableur/index.html), which has no origin. From there it reads
+// neither this page nor Budget's API, and sends nothing out. It gets the averages and the workbook, and answers with numbers and a file.
 const $ = (id) => document.getElementById(id);
 const euros = (n) => new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(n);
 const ABREGE = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
 const MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
 const de = (m) => (/^[ao]/.test(m) ? `d'${m}` : `de ${m}`);
+const REGLAGES = ["depart", "reserve", "revenus", "prix"];
+/** The cases: what the incomes and the prices do, in %. */
+const CAS = { prudent: { revenus: -5, prix: 5 }, normal: { revenus: 0, prix: 2 }, favorable: { revenus: 3, prix: 1 } };
 const b64 = (u) => { let s = ""; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(s); };
 const octets = (t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0));
 
-let outils, moteur, racine, ref, model, page;
+let outils, page, cadre;
+let d = null;         // what the workbook says, or null when a formula is in error
+let fichier = null;   // the workbook as it is now, an .xlsx
 let vues = "";        // the averages the workbook on screen was given
 let revision = 0;
 let perdues = [];
@@ -19,7 +25,6 @@ let version = 0;
 // ---- The sentence, the figures, the chart
 let frappe = 0, suite = 0;
 function montrer() {
-  const d = lire(model);
   clearTimeout(suite);
   // The first balance brings the chart, above its field: once it is typed, not at its first digit.
   if (d?.departEcrit && $("p-figure").hidden && document.activeElement === $("p-depart") && Date.now() - frappe < 800) {
@@ -95,7 +100,7 @@ function garder() {
     while (aGarder && !arrete) {
       aGarder = false;
       try {
-        ({ revision } = await outils.api("/api/prevision", "POST", { classeur: b64(enregistrer(model)), revision }));
+        ({ revision } = await outils.api("/api/prevision", "POST", { classeur: b64(fichier), revision }));
         $("p-etat").textContent = "Enregistré sur ta machine.";
       } catch (e) {
         aGarder = true;
@@ -107,60 +112,65 @@ function garder() {
   })().finally(() => { envoi = null; });
 }
 window.addEventListener("pagehide", () => {
-  releve();
-  if (aGarder && !arrete && !envoi) fetch("/api/prevision", { method: "POST", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify({ classeur: b64(enregistrer(model)), revision }) }).catch(() => undefined);
+  if (aGarder && !arrete && !envoi) fetch("/api/prevision", { method: "POST", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify({ classeur: b64(fichier), revision }) }).catch(() => undefined);
 });
-/** The grid does not tell its changes: the engine's queue of them does, longer than a byte once there is one. */
-function releve() {
-  if (!model || model.flushSendQueue().length < 2) return;
-  montrer();
-  changer();
-}
 
-// ---- The grid, in Budget's colours
+// ---- The closed frame
 const nuit = () => { const t = document.documentElement.dataset.theme; return t ? t === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches; };
-const JOUR = { "--palette-primary-main": "#0f6353", "--palette-sheet-outline-color": "#0f6353", "--palette-sheet-header-background": "#edf6f2", "--palette-sheet-header-corner-background": "#edf6f2", "--palette-sheet-header-selected-background": "#cfe3db", "--palette-sheet-grid-color": "#dcebe5" };
-const NUIT = { "--palette-primary-main": "#7ed0ba", "--palette-sheet-outline-color": "#7ed0ba", "--palette-sheet-header-background": "#142621", "--palette-sheet-header-corner-background": "#142621", "--palette-common-white": "#0b1714" };
-function grille() {
-  if (!model) return;
-  const themeVariables = nuit() ? { ...moteur.darkThemeVariables, ...NUIT } : JOUR;
-  moteur.flushSync(() => racine.render(moteur.createElement(moteur.IronCalc, { key: version, ref, model, themeVariables, rootContainer: $("p-grille") })));
-  ref.current?.setLanguage("fr-FR");
-}
-function poser(nouveauModele) {
-  model = nouveauModele;
-  model.flushSendQueue();
-  version++;
-  aGarder = arrete = false;
-  $("p-corps").hidden = $("p-exporter").hidden = false;
-  $("p-repartir").hidden = false;
-  for (const k of REGLAGES) $(`p-${k}`).setAttribute("aria-invalid", "false");
-  grille();
-  source();
-  montrer();
-}
+// « * »: a frame without an origin has no other address. The page's own policy keeps another site from taking its place.
+const dire = (message, transfert = []) => cadre.contentWindow.postMessage(message, "*", transfert);
+const attendus = new Map(); // the answers waited for, by the message's type
+const attendre = (type) => new Promise((resolve, reject) => { attendus.set(type, { resolve, reject }); });
+const BLOQUE = "La règle de sécurité de l'app bloque encore le tableur. Le reste de Budget n'est pas touché.";
 
-/** The engine, once: its bytes come from this server like the rest. */
+/** What the frame says is checked like a stranger's: numbers, a month, a file. */
+function etat(m) {
+  const nombres = (v) => Array.isArray(v) && v.every(Number.isFinite);
+  const l = m.lu;
+  const bon = l && nombres(l.soldes) && l.soldes.length === 12 && nombres([l.reste, l.depart, l.reserve, l.revenus, l.prix]) && /^\d{4}-(0[1-9]|1[0-2])$/.test(l.debut);
+  if (!(m.fichier instanceof Uint8Array)) return;
+  d = bon ? l : null;
+  fichier = m.fichier;
+  perdues = Array.isArray(m.perdues) ? m.perdues.map(String) : [];
+  montrer();
+  if (m.change) changer();
+}
+window.addEventListener("message", (e) => {
+  if (!cadre || e.source !== cadre.contentWindow || !e.data) return;
+  const { type, version: v, message } = e.data;
+  if (type === "etat" && v === version) etat(e.data);
+  const attendu = attendus.get(type === "erreur" ? "ouvert" : type);
+  if (type === "erreur") attendu?.reject(new Error(/unsafe-eval|Content Security Policy/i.test(message) ? BLOQUE : `Le tableur ne démarre pas : ${message}`));
+  else attendu?.resolve(e.data);
+});
+
+/** The frame, once, and the engine's bytes: it may not fetch them itself. */
 async function demarrer() {
-  if (moteur) return;
-  document.head.append(Object.assign(document.createElement("link"), { rel: "stylesheet", href: "/ironcalc/ironcalc.css" }));
-  const m = await import("/ironcalc/ironcalc.js");
+  if (cadre) return;
   const res = await fetch("/ironcalc/engine.wasm");
   if (!res.ok) throw new Error("Un fichier du tableur manque : mets Budget à jour.");
-  const code = await res.arrayBuffer();
+  const moteur = await res.arrayBuffer();
+  const pret = attendre("pret");
+  cadre = Object.assign(document.createElement("iframe"), { title: "Tableau de la prévision", src: "/tableur/index.html" });
+  cadre.setAttribute("sandbox", "allow-scripts");
+  cadre.setAttribute("allow", "clipboard-read; clipboard-write");
+  // Its scripts have run by then: without a word from them, the browser refused the page.
+  cadre.addEventListener("load", () => setTimeout(() => attendus.get("pret").reject(new Error(BLOQUE)), 500));
+  $("p-grille").replaceChildren(cadre);
   try {
-    await m.start(code);
+    await pret;
+    const ouvert = attendre("ouvert");
+    dire({ type: "moteur", moteur }, [moteur]);
+    await ouvert;
   } catch (e) {
-    throw /unsafe-eval|Content Security Policy/i.test(e.message) ? new Error("La règle de sécurité de l'app bloque encore le tableur. Le reste de Budget n'est pas touché.") : e;
+    cadre.remove();
+    cadre = undefined;
+    throw e;
   }
-  await m.init();
-  moteur = m;
-  racine = m.createRoot($("p-grille"));
-  ref = m.createRef();
-  setInterval(releve, 200);
-  new window.ResizeObserver(() => { if (model && !$("p-corps").hidden) montrer(); }).observe($("p-annonce"));
-  new window.MutationObserver(grille).observe(document.documentElement, { attributeFilter: ["data-theme"] });
-  window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", grille);
+  new window.ResizeObserver(() => { if (fichier && !$("p-corps").hidden) montrer(); }).observe($("p-annonce"));
+  const theme = () => dire({ type: "theme", nuit: nuit() });
+  new window.MutationObserver(theme).observe(document.documentElement, { attributeFilter: ["data-theme"] });
+  window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", theme);
 }
 
 let ouverture = null;
@@ -168,62 +178,63 @@ let ouverture = null;
 export function ouvrir(o) {
   outils = o;
   return ouverture ??= (async () => {
-    if (!moteur) $("p-detail").textContent = "Chargement du tableur (4 Mo)…";
+    if (!cadre) $("p-detail").textContent = "Chargement du tableur (4 Mo)…";
     await demarrer();
-    releve();
+    if (fichier) {
+      const point = attendre("point");
+      dire({ type: "point" }); // what was typed a moment ago comes before its answer
+      await point;
+    }
     await garder();
     if (aGarder) return; // a change that could not be written is not thrown away
     page = await outils.api("/api/prevision");
     const cle = JSON.stringify([page.mois, page.lus, page.provisoire, page.moyennes]);
-    if (model && cle === vues && page.revision === revision) return;
-    charger(cle);
+    if (fichier && cle === vues && page.revision === revision) return;
+    await charger(cle);
   })().finally(() => { ouverture = null; });
 }
-function charger(cle) {
-  const { Model } = moteur;
-  let m;
-  perdues = [];
-  if (page.classeur) {
-    try {
-      m = rouvrir(Model, octets(page.classeur));
-      perdues = actualiser(m, page.moyennes);
-      m = rouvrir(Model, enregistrer(m)); // so that « Annuler » does not undo the new averages
-    } catch {
-      model = undefined;
-      $("p-corps").hidden = $("p-exporter").hidden = true;
-      $("p-repartir").hidden = false;
-      $("p-phrase").textContent = "Ta prévision enregistrée ne se lit plus";
-      $("p-detail").textContent = "Rien n'a été effacé. Tu peux en commencer une autre, à partir de tes relevés.";
-      return;
-    }
-  } else m = nouveau(Model, { moyennes: page.moyennes, debut: page.mois, etroit: window.innerWidth < 600 });
+async function charger(cle) {
+  // Shown first: a grid measures the place it has.
+  $("p-corps").hidden = false;
+  const ouvert = attendre("ouvert");
+  version++;
+  dire({ type: "ouvrir", version, classeur: page.classeur ? octets(page.classeur) : null, moyennes: page.moyennes, debut: page.mois, etroit: window.innerWidth < 600, nuit: nuit() });
+  aGarder = arrete = false;
+  for (const k of REGLAGES) $(`p-${k}`).setAttribute("aria-invalid", "false");
+  const { lisible } = await ouvert;
+  $("p-repartir").hidden = false;
+  $("p-corps").hidden = $("p-exporter").hidden = !lisible;
+  if (!lisible) {
+    fichier = null;
+    $("p-phrase").textContent = "Ta prévision enregistrée ne se lit plus";
+    $("p-detail").textContent = "Rien n'a été effacé. Tu peux en commencer une autre, à partir de tes relevés.";
+    return;
+  }
   revision = page.revision;
   vues = cle;
-  poser(m);
+  source();
 }
 
 // ---- The fields and the buttons write in the workbook
-const apres = () => { ref.current?.workbook?.refresh(); releve(); };
+const regler = (valeurs) => dire({ type: "regler", valeurs });
 for (const k of REGLAGES) $(`p-${k}`).addEventListener("input", (e) => {
   frappe = Date.now();
   const v = e.target.value.replace(/[\s\u00a0\u202f]/g, "").replace(",", ".").replace("\u2212", "-");
   const vide = v === "" && (k === "depart" || k === "reserve");
   const bon = vide || /^[+-]?\d{1,9}(\.\d{1,4})?$/.test(v);
   e.target.setAttribute("aria-invalid", String(!bon));
-  if (bon && regler(model, k, vide ? "" : Number(v))) apres();
+  if (bon) regler({ [k]: vide ? "" : Number(v) });
 });
 for (const b of document.querySelectorAll("[data-cas]")) b.addEventListener("click", () => {
-  for (const [k, v] of Object.entries(CAS[b.dataset.cas])) { $(`p-${k}`).setAttribute("aria-invalid", "false"); regler(model, k, v); }
-  apres();
+  for (const k of Object.keys(CAS[b.dataset.cas])) $(`p-${k}`).setAttribute("aria-invalid", "false");
+  regler(CAS[b.dataset.cas]);
 });
 $("p-avancer").addEventListener("click", () => {
-  regler(model, "debut", page.mois);
-  regler(model, "depart", "");
-  apres();
+  regler({ debut: page.mois, depart: "" });
   $("p-depart").focus();
 });
 $("p-exporter").addEventListener("click", () => {
-  const url = URL.createObjectURL(new window.Blob([enregistrer(model)], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+  const url = URL.createObjectURL(new window.Blob([fichier], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
   Object.assign(document.createElement("a"), { href: url, download: `prevision-${page.mois}.xlsx` }).click();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 });
@@ -235,7 +246,7 @@ $("p-repartir").addEventListener("click", () => {
     aGarder = false;
     await outils.api("/api/prevision", "DELETE");
     page = await outils.api("/api/prevision");
-    charger(JSON.stringify([page.mois, page.lus, page.provisoire, page.moyennes]));
+    await charger(JSON.stringify([page.mois, page.lus, page.provisoire, page.moyennes]));
     return "Nouvelle prévision, à partir de tes relevés.";
   });
 });

@@ -85,7 +85,7 @@ answer is a no, a yes writes the file at once, and a no erases it. The answer an
 |---|---|---|
 | 1 | Accounts, OFX and CSV import with preview and undo, the list of lines | built |
 | 2 | Categories, rules, À valider, transfers, refunds, the month's totals and their file for Patrimoine | built |
-| 3 | The twelve-month forecast, in a spreadsheet | built; its tab says that the spreadsheet is blocked until the kit lets a page run WebAssembly |
+| 3 | The twelve-month forecast, in a spreadsheet | built; its tab says that the spreadsheet is blocked until the kit gives its closed frame a policy of its own |
 | 4 | Payment service matching, monthly budgets by category, split lines | planned |
 | 5 | Backup and restore | planned |
 
@@ -106,4 +106,9 @@ answer is a no, a yes writes the file at once, and a no erases it. The answer an
 - Saved by this engine, an .xlsx loses the charts and the Excel tables it may hold: Budget writes only workbooks of its own,
   never a file of the owner's.
 - The engine and its grid are IronCalc (MIT or Apache-2.0), served by the app from `web/ironcalc/`, at a fixed version;
-  `node scripts/ironcalc/build.mjs` makes that folder again. They need `'wasm-unsafe-eval'` in the page's `script-src`, which only the kit can set.
+  `node scripts/ironcalc/build.mjs` makes that folder again.
+- That code runs in a closed frame, `web/tableur/index.html`: a sandbox without an origin, which reads neither the page nor the API,
+  and sends nothing out. The page gives it the averages and the workbook, never a line of a statement, and checks what it answers.
+  The frame alone runs WebAssembly, so it needs a policy of its own, which only the kit can set: `sandbox allow-scripts;
+  default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self';
+  connect-src 'none'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'`. Every other page keeps the kit's strict one.
