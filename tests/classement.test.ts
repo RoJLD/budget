@@ -3,11 +3,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createApp } from "../src/app.ts";
+import { createRoutes } from "../src/routes.ts";
 import type { Mois } from "../src/classement.ts";
 import { marchand, paires, regleDe, suggestion, tropVague, type Regle } from "../src/core/classer.ts";
 import { openDb } from "../src/db.ts";
-import { dossierCommun, partager } from "../src/partage.ts";
+import { partager } from "../src/partage.ts";
 import { bytes, memoryStore } from "./helpers.ts";
 
 let dir = "";
@@ -192,22 +192,32 @@ describe("the totals told to the other apps", () => {
     partager(dir, []);
     expect(lire().records).toEqual([]);
   });
-  it("are not written without a folder, nor over a newer format, and a trial tells nobody", () => {
-    expect(partager(null, [mois])).toBe("sans-dossier");
+  it("are not written without a yes, nor over a newer format", () => {
+    expect(partager(null, [mois])).toBe("non-autorise");
     expect(partager(join(dir, "absent"), [mois])).toBe("echec");
     expect(partager("relatif", [mois])).toBe("echec");
     partager(dir, [mois]);
     writeFileSync(fichier(), '{"v":2}');
     expect(partager(dir, [mois])).toBe("echec");
     expect(readFileSync(fichier(), "utf8")).toBe('{"v":2}');
-    expect(dossierCommun({ HUB_DATA: dir, BUDGET_FILE: "x" })).toBeNull();
-    expect(dossierCommun({ HUB_DATA: dir })).toBe(dir);
+  });
+  it("are not written again when the exchange is cut while they are read", async () => {
+    const { store } = await rempli();
+    let oui = true;
+    const coupe = { ...store, totaux: async () => { const t = await store.totaux(); oui = false; return t; } };
+    const app = createRoutes(coupe, { api: null }, () => (oui ? dir : null));
+    const res = await app.request("/api/categories", { method: "POST", headers: { "content-type": "application/json" }, body: '{"nom":"Exemple","sens":"depense"}' });
+    expect(res.status).toBe(201);
+    expect(existsSync(fichier())).toBe(false);
   });
   it("follow each write of the API, without a label, an account or a category", async () => {
     const { store, cat } = await rempli();
-    const app = createApp(store, { api: null }, dir);
+    let oui = false;
+    const app = createRoutes(store, { api: null }, () => (oui ? dir : null));
     const post = (path: string, body: object) => app.request(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-    expect((await app.request("/api/a-valider")).status).toBe(200);
+    expect((await post("/api/categories", { nom: "Exemple", sens: "depense" })).status).toBe(201);
+    expect(((await (await app.request("/api/mois")).json()) as { partage: string }).partage).toBe("non-autorise");
+    oui = true;
     expect(existsSync(fichier())).toBe(false);
     expect((await post("/api/a-valider", { marchand: "supermarche exemple", sens: "sortie", regle: true, categorie: cat.Courses })).status).toBe(200);
     expect(readFileSync(fichier(), "utf8")).not.toMatch(/SUPERMARCHE|Courant|Livret|Courses/i);

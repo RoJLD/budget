@@ -1,6 +1,6 @@
 {
-  "kit_version": "0.100.1",
-  "kit_commit": "b4a1b9563aa293da923338f6b8efc9e926daab99",
+  "kit_version": "0.114.0",
+  "kit_commit": "7d81bd05da0386f4f84fa3c96655224a497ea06f",
   "app": "budget",
   "files": "installed",
   "template": "web",

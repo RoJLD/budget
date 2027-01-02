@@ -4,6 +4,7 @@
 
 ### Changed
 
+- The kit is 0.114.0 (0.100.1 before): it asks before an app gives its data to another one.
 - The kit is 0.100.1 (0.79.2 before). An app opened by its icon just as an update ends keeps its server: before, it could no longer be
   opened, stopped or updated until the computer restarted.
 - The kit is 0.79.2 (0.59.0 before) and comes from its public repo, app-kit: `node setup.mjs --apply` needs no address any more. On a
@@ -31,8 +32,9 @@
   next ones too. « Lignes » shows each line's category and changes it; « Règles » holds the rules and the categories.
 - Transfers between two accounts are proposed as pairs, and leave the totals once confirmed.
 - « Mois »: income, expenses and balance of a month, by category.
-- The monthly totals are kept in a file for Patrimoine, when `HUB_DATA` names a common folder (`README.md`): no label, account or
-  category. The data file takes a new version at the first start; an older Budget then refuses to open it.
+- The monthly totals are kept in a file for Patrimoine once its owner has allowed it, in « Mois »; « Comptes » cuts it, and the file
+  is erased. No label, account or category. `HUB_DATA` alone no longer starts it. The data
+  file takes a new version at the first start; an older Budget then refuses to open it.
 - The page says that a new version is out, with what is new and « Mettre à jour et relancer », when the app is not linked to the hub.
 - Installation without the hub: `setup.mjs` takes the kit `kit.json` names, then `tools/app.mjs` opens, updates (with a
   copy of the data and a way back), links to the hub and unlinks, the data where it is.

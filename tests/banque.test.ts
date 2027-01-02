@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { createApp } from "../src/app.ts";
+import { createRoutes } from "../src/routes.ts";
 import { readTransactions } from "../src/core/openbanking.ts";
 import { openDb } from "../src/db.ts";
 import { createEnableBanking } from "../src/enablebanking.ts";
@@ -59,7 +59,7 @@ function monde() {
   const db = openDb(":memory:");
   const store = createStore(db, now);
   const api = createEnableBanking({ application: "app-exemple", cle: privateKey, retour: "https://localhost/retour" }, { fetch: fake, now });
-  const app = createApp(store, { api, liaisons: createLiaisons(db, store, api, now) });
+  const app = createRoutes(store, { api, liaisons: createLiaisons(db, store, api, now) });
   const call = async <T = { error: string }>(method: string, path: string, body?: unknown) => {
     const res = await app.request(path, { method, ...(body === undefined ? {} : { headers: { "content-type": "application/json" }, body: JSON.stringify(body) }) });
     return { status: res.status, headers: res.headers, data: (await res.json()) as T };
@@ -108,7 +108,7 @@ describe("the transactions", () => {
 
 describe("without a setting", () => {
   it("the connection is off and makes no request", async () => {
-    const app = createApp(createStore(openDb(":memory:")));
+    const app = createRoutes(createStore(openDb(":memory:")));
     expect(await (await app.request("/api/banque")).json()).toEqual({ reglee: false, liaisons: [] });
     expect((await app.request("/api/banque/banques")).status).toBe(404);
   });

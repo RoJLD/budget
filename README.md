@@ -42,10 +42,10 @@ takes nothing by itself. Its page says what is new, with a button, « Mettre à 
 
 ## The totals for Patrimoine
 
-When the variable `HUB_DATA` names a folder (a full path) shared by the owner's apps, Budget keeps
-`budget/shared/personal/budget/mois.json` up to date there: each month's income, expenses and balance, for Patrimoine. No
-label, no account, no category. The file stays on this computer, readable by its owner alone (`SPEC.md` §7). Without the
-variable nothing is written; the Mois screen says which. Set it for the whole computer, then start Budget again.
+Budget can tell Patrimoine each month's income, expenses and balance: no label, no account, no category. It asks first, on the
+Mois screen: without a yes nothing is written. The Comptes screen shows the exchange and cuts it, which erases the file. The
+answer is kept with those of the owner's other apps, in `~/.brain/app-links.json`; the file stays on this computer
+(`SPEC.md` §7).
 
 ## Licence
 

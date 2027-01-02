@@ -115,10 +115,10 @@ async function valider() {
 
 // ---- The month
 const PARTAGE = {
-  "a-jour": "Patrimoine peut lire le total de chaque mois (entrées, dépenses, solde), sans libellé, ni compte, ni catégorie.",
+  "a-jour": "Patrimoine peut lire le total de chaque mois (entrées, dépenses, solde), sans libellé, ni compte, ni catégorie. Tu peux couper cet échange dans l'onglet Comptes.",
   vide: "Rien à transmettre à Patrimoine pour l'instant.",
-  "sans-dossier": "Totaux non transmis à Patrimoine : aucun dossier commun aux apps n'est réglé sur cet ordinateur. Le guide d'installation de Budget dit comment faire.",
-  echec: "Totaux non transmis à Patrimoine : le dossier commun ne répond pas ou refuse le fichier.",
+  "non-autorise": "Rien n'est transmis à Patrimoine.",
+  echec: "Totaux non transmis à Patrimoine : le dossier commun de tes apps ne répond pas ou refuse le fichier.",
 };
 async function mois() {
   const r = await api(`/api/mois?${new window.URLSearchParams({ mois: $("m-mois").value })}`);
@@ -487,3 +487,18 @@ import("/kit/push.js")
 // A version that is out (the kit's ADR-2026-12-26-kit-update-notice): a band at the top, its news, « Mettre à jour et relancer ».
 // The kit's server looks for it; nothing shows when the hub opens the app.
 import("/kit/update.js").then(({ mountUpdate }) => mountUpdate({ app: "Budget" })).catch(() => undefined);
+
+// What Patrimoine may read (the kit's « Apps reliées »): asked once in the month, changed in the accounts. Hidden on another device.
+import("/kit/links.js").then(({ mountLinks }) => {
+  const text = {
+    how: "Cela reste sur cet ordinateur. Tu pourras couper cet échange dans l'onglet Comptes.",
+    trouble: "Le fichier de tes réponses est illisible : rien n'est transmis. Réponds de nouveau ci-dessous.",
+    "trouble.newer": "Tes réponses ont été écrites par une version plus récente : rien n'est transmis. Mets cette app à jour.",
+    "error.folder": "Le dossier commun de tes apps n'est pas accessible. Branche son disque, puis recommence.",
+    "error.newer-format": "Tes réponses ont été écrites par une version plus récente. Mets cette app à jour.",
+    "error.busy": "Une autre app enregistre une réponse. Recommence dans un instant.",
+    error: "La réponse n'a pas pu être enregistrée. Recommence.",
+  };
+  const onAnswer = () => mois().catch(() => undefined);
+  return Promise.all([mountLinks("#m-liens", { asked: true, text, onAnswer }), mountLinks("#c-liens", { text, onAnswer })]);
+}).catch(() => undefined);

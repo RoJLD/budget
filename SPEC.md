@@ -19,7 +19,7 @@ Where the everyday money goes each month, without tedious typing. Status: propos
 | Lignes | every line, filtered by month, account and label; its category, changed by hand |
 | Règles | the rules in their order, a new one tried before it is written; the categories |
 | Importer | a statement is previewed, then confirmed; each past import can be undone whole |
-| Comptes | the accounts and their compartment (personal or professional) |
+| Comptes | the accounts and their compartment (personal or professional); what other apps may read |
 
 ## 3. Data
 
@@ -59,7 +59,10 @@ An account is a name; no IBAN, no login and no bank access. The schema and its v
 
 ## 7. The totals told to Patrimoine
 
-`<HUB_DATA>/budget/shared/personal/budget/mois.json`, the kit's feed format 1: `v`, `topic` (`budget/mois`), `owner`
+Only once the owner has allowed it, in the page (the kit's `links` piece: `budget` gives `budget/mois` to `patrimoine`): no
+answer is a no, a yes writes the file at once, and a no erases it. The answer and the folder are in `~/.brain/app-links.json`.
+
+`<that folder>/budget/shared/personal/budget/mois.json`, the kit's feed format 1: `v`, `topic` (`budget/mois`), `owner`
 (`budget`), `usage` (`personal`), `written_at` (UTC), `records`. One record per month and compartment:
 
 | Key | What |
